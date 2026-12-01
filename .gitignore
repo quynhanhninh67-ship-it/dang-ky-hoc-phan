@@ -1,0 +1,4 @@
+# Không commit cấu hình cá nhân và bản sao lưu dữ liệu (CONTRIBUTING.md)
+.env
+backups/
+__pycache__/
