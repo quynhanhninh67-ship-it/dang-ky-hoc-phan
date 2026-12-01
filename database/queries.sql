@@ -4,7 +4,7 @@
 -- Phân công (CONTRIBUTING.md):
 --   Nguyễn Hoàng Anh : Q01, Q02, Q06, Q20  (đã có trong file này)
 --   Ninh Quỳnh Anh   : Q03, Q04, Q11, Q16
---   Lê Duy Anh       : Q07, Q09, Q10, Q18
+--   Lê Duy Anh       : Q07, Q09, Q10, Q18  (đã có trong file này)
 --   Hà Đức Anh       : Q05, Q08, Q12, Q13
 --   Tạ Đức Anh       : Q14, Q15, Q17, Q19
 -- Mỗi người thêm câu của mình theo đúng khuôn mẫu bên dưới (khối "-- ===" + "-- Qxx.").
@@ -167,7 +167,9 @@ ORDER BY lh.thu, lh.tiet_bat_dau, hp.ma_hp;
 --     HOC_TRUOC  – phải ĐÃ HỌC (có điểm thi, đạt hay không) ở một kỳ trước;
 --     SONG_HANH  – phải đã học ở kỳ trước HOẶC đang đăng ký cùng kỳ.
 --   Phân biệt mức độ: "VI PHẠM" (chưa từng học / đã học nhưng trượt / đã hủy) với
---   "CHỜ KẾT QUẢ" (học phần điều kiện đang học ở kỳ trước, điểm chưa công bố).
+--   "CHỜ KẾT QUẢ" (học phần điều kiện đang học ở kỳ trước, điểm chưa công bố — kể cả học lại).
+--   Định nghĩa này trùng với hàm fn_check_prerequisites (database/programmability/functions.sql):
+--   lượt đăng ký có mức "VI PHẠM" ⇔ fn_check_prerequisites(...) khác NULL.
 --   Bộ demo: SV Trần Thị Bình trượt IT2008 nhưng đăng ký SE3204 → VI PHẠM.
 --   Dùng để kiểm toán dữ liệu / đối chiếu với kiểm tra BR06 trong thủ tục đăng ký (UC12).
 -- KỸ THUẬT:
@@ -193,7 +195,7 @@ lich_su AS (            -- quá trình học ở các kỳ TRƯỚC kỳ xét, g
                                + kq.diem_thi * (1 - hp.ty_le_qua_trinh), 1) >= 4.0
                     THEN 1 ELSE 0 END)                       AS da_dat,
            MAX(kq.diem_thi IS NOT NULL)                       AS da_co_diem,
-           MAX(kq.diem_thi IS NULL)                           AS dang_cho_diem
+           MAX(l.diem_cong_bo_luc IS NULL)                    AS dang_cho_diem   -- đang học, chưa công bố
     FROM dang_ky d
     JOIN lop_hoc_phan l ON l.lop_hp_id = d.lop_hp_id
     JOIN hoc_ky h       ON h.hoc_ky_id = l.hoc_ky_id
@@ -222,11 +224,11 @@ SELECT  sv.ma_sv,
         hpdk.loai_dieu_kien,
         CASE
             WHEN ls.sinh_vien_id IS NULL                       THEN 'Chưa từng học học phần điều kiện'
-            WHEN ls.da_co_diem = 0 AND ls.dang_cho_diem = 1    THEN 'Đang học / chưa công bố điểm'
+            WHEN ls.dang_cho_diem = 1                          THEN 'Đang học / chưa công bố điểm'
             WHEN ls.da_dat = 0                                 THEN 'Đã học nhưng chưa đạt (< 4.0)'
         END                                     AS ly_do,
         CASE
-            WHEN ls.da_co_diem = 0 AND ls.dang_cho_diem = 1 THEN 'CHỜ KẾT QUẢ'
+            WHEN ls.dang_cho_diem = 1 THEN 'CHỜ KẾT QUẢ'
             ELSE 'VI PHẠM'
         END                                     AS muc_do,
         dk.trang_thai                           AS trang_thai_dang_ky
@@ -245,6 +247,263 @@ WHERE (hpdk.loai_dieu_kien = 'TIEN_QUYET' AND COALESCE(ls.da_dat, 0) = 0)
                        WHERE x.sinh_vien_id = dk.sinh_vien_id
                          AND x.hoc_phan_id  = hpdk.hoc_phan_dk_id))
 ORDER BY muc_do DESC, lhc.ma_lop, sv.ma_sv, hp.ma_hp;
+
+
+-- =============================================================================
+-- Q07. Thống kê lượt đăng ký theo ngày × khóa trong đợt đăng ký – tìm giờ cao điểm
+-- (Lê Duy Anh)
+-- -----------------------------------------------------------------------------
+-- CÂU HỎI: Trong Đợt 1 của học kỳ @ma_hk_tk (mặc định 20262 – đang mở), mỗi ngày mỗi khóa có bao
+--   nhiêu lượt đăng ký, bao nhiêu sinh viên, bao nhiêu lượt bị hủy; tổng phụ theo ngày và tổng
+--   toàn đợt; mỗi ngày giờ nào cao điểm nhất (để DBA/phòng đào tạo chuẩn bị tài nguyên, giãn đợt).
+-- KỸ THUẬT:
+--   • GROUP BY … WITH ROLLUP + hàm GROUPING() để sinh dòng tổng phụ / tổng cộng và gắn nhãn.
+--   • Hàm cửa sổ ROW_NUMBER() OVER (PARTITION BY ngày ORDER BY số lượt DESC) chọn giờ cao điểm;
+--     SUM() OVER () tính tỷ lệ % so với toàn đợt.
+--   • Lọc theo khoảng thời gian của đợt (thoi_gian_dang_ky BETWEEN …) → dùng chỉ mục phủ
+--     ix_dk_thoi_gian (database/performance/indexes.sql, truy vấn P1 trong explain_benchmark.md).
+--   • COUNT(DISTINCT), SUM(điều kiện), DATE()/HOUR(), CTE nhiều bước.
+-- GIẢI THÍCH: dot lấy khung thời gian Đợt 1 của mọi khóa; dk lọc lượt đăng ký trong khung đó thuộc
+--   đúng học kỳ; tk gom theo (ngày, khóa) WITH ROLLUP; cao_diem xếp hạng giờ trong từng ngày; câu
+--   cuối ghép giờ cao điểm vào dòng tổng phụ của ngày.
+-- =============================================================================
+SET @ma_hk_tk = '20262' COLLATE utf8mb4_unicode_ci;
+
+WITH dot AS (
+    SELECT h.hoc_ky_id, MIN(t.bat_dau) AS tu, MAX(t.ket_thuc) AS den
+    FROM dot_dang_ky t JOIN hoc_ky h ON h.hoc_ky_id = t.hoc_ky_id
+    WHERE h.ma_hoc_ky = @ma_hk_tk AND t.khoa_ap_dung IS NOT NULL          -- Đợt 1: riêng từng khóa
+    GROUP BY h.hoc_ky_id
+),
+dk AS (
+    SELECT d.sinh_vien_id, d.trang_thai, d.thoi_gian_dang_ky, lhc.nam_nhap_hoc
+    FROM dot
+    JOIN dang_ky d          ON d.thoi_gian_dang_ky BETWEEN dot.tu AND dot.den
+    JOIN lop_hoc_phan l     ON l.lop_hp_id = d.lop_hp_id AND l.hoc_ky_id = dot.hoc_ky_id
+    JOIN sinh_vien s        ON s.sinh_vien_id = d.sinh_vien_id
+    JOIN lop_hanh_chinh lhc ON lhc.lop_id = s.lop_id
+),
+tk AS (
+    SELECT DATE(thoi_gian_dang_ky)          AS ngay,
+           nam_nhap_hoc                     AS khoa,
+           GROUPING(DATE(thoi_gian_dang_ky)) AS g_ngay,
+           GROUPING(nam_nhap_hoc)           AS g_khoa,
+           COUNT(*)                         AS so_luot,
+           COUNT(DISTINCT sinh_vien_id)     AS so_sv,
+           SUM(trang_thai = 'DA_HUY')       AS so_huy
+    FROM dk
+    GROUP BY DATE(thoi_gian_dang_ky), nam_nhap_hoc WITH ROLLUP
+),
+cao_diem AS (
+    SELECT DATE(thoi_gian_dang_ky) AS ngay, HOUR(thoi_gian_dang_ky) AS gio, COUNT(*) AS so_luot_gio,
+           ROW_NUMBER() OVER (PARTITION BY DATE(thoi_gian_dang_ky) ORDER BY COUNT(*) DESC, HOUR(thoi_gian_dang_ky)) AS hang
+    FROM dk
+    GROUP BY DATE(thoi_gian_dang_ky), HOUR(thoi_gian_dang_ky)
+)
+SELECT  IF(tk.g_ngay = 1, 'TỔNG CỘNG', DATE_FORMAT(tk.ngay, '%d/%m/%Y'))           AS ngay,
+        CASE WHEN tk.g_ngay = 1 THEN 'Toàn đợt'
+             WHEN tk.g_khoa = 1 THEN 'Cả ngày'
+             ELSE CONCAT('K', tk.khoa) END                                        AS khoa,
+        tk.so_luot,
+        tk.so_sv,
+        tk.so_huy,
+        ROUND(100 * tk.so_luot / SUM(IF(tk.g_ngay = 1, tk.so_luot, 0)) OVER (), 1) AS ty_le_phan_tram,
+        IF(tk.g_khoa = 1 AND tk.g_ngay = 0,
+           CONCAT(LPAD(cd.gio, 2, '0'), 'h–', LPAD(cd.gio + 1, 2, '0'), 'h (', cd.so_luot_gio, ' lượt)'), NULL) AS gio_cao_diem
+FROM tk
+LEFT JOIN cao_diem cd ON cd.ngay = tk.ngay AND cd.hang = 1
+ORDER BY tk.g_ngay, tk.ngay, tk.g_khoa, tk.khoa;
+
+
+-- =============================================================================
+-- Q09. Sinh viên đang bị khóa đăng ký và mức ảnh hưởng tới học kỳ đang mở (UC10, BR04)
+-- (Lê Duy Anh)
+-- -----------------------------------------------------------------------------
+-- CÂU HỎI: Tại thời điểm @thoi_diem_xet, sinh viên nào đang bị khóa đăng ký (student_holds còn hiệu
+--   lực)? Cho biết loại khóa, lý do, cán bộ khóa, đã khóa bao nhiêu ngày, đã từng bị khóa mấy lần
+--   trước đó, số tín chỉ bắt buộc của học kỳ @ma_hk_mo theo CTĐT mà sinh viên đang bỏ lỡ, và mức ưu
+--   tiên xử lý — để phòng đào tạo liên hệ gỡ khóa trước khi hết đợt đăng ký.
+-- KỸ THUẬT:
+--   • Điều kiện "còn hiệu lực" theo thời gian: thoi_gian_go IS NULL AND bat_dau <= t AND (ket_thuc IS NULL OR ket_thuc > t).
+--   • JOIN 6 bảng + LEFT JOIN tai_khoan (người khóa); TIMESTAMPDIFF tính số ngày.
+--   • Truy vấn con tương quan: số lần khóa trước đó; số TC bắt buộc trong CTĐT ở "kỳ thứ k" của SV
+--     (k tính từ năm nhập học và mã học kỳ) mà SV chưa đăng ký.
+--   • Hàm cửa sổ COUNT() OVER (PARTITION BY loai_khoa) — số SV cùng loại khóa, không mất chi tiết dòng.
+--   • CASE xếp mức ưu tiên; ORDER BY theo mức ưu tiên rồi số TC bỏ lỡ.
+-- =============================================================================
+SET @thoi_diem_xet = '2026-12-01 10:00:00';
+SET @ma_hk_mo = '20262' COLLATE utf8mb4_unicode_ci;
+
+WITH hk AS (
+    SELECT hoc_ky_id, CAST(LEFT(ma_hoc_ky, 4) AS UNSIGNED) AS nam, so_thu_tu FROM hoc_ky WHERE ma_hoc_ky = @ma_hk_mo
+),
+khoa_hieu_luc AS (
+    SELECT h.*
+    FROM student_holds h
+    WHERE h.thoi_gian_go IS NULL
+      AND h.bat_dau <= @thoi_diem_xet
+      AND (h.ket_thuc IS NULL OR h.ket_thuc > @thoi_diem_xet)
+),
+chi_tiet AS (
+    SELECT  sv.ma_sv,
+            CONCAT(sv.ho_dem, ' ', sv.ten)                                        AS ho_ten,
+            lhc.ma_lop,
+            kh.loai_khoa,
+            kh.ly_do,
+            COALESCE(tk.ten_hien_thi, '(hệ thống)')                               AS nguoi_khoa,
+            DATE_FORMAT(kh.bat_dau, '%d/%m/%Y')                                   AS ngay_khoa,
+            TIMESTAMPDIFF(DAY, kh.bat_dau, @thoi_diem_xet)                        AS so_ngay_da_khoa,
+            IFNULL(DATE_FORMAT(kh.ket_thuc, '%d/%m/%Y'), 'Đến khi gỡ')             AS het_han,
+            (SELECT COUNT(*) FROM student_holds h2
+              WHERE h2.sinh_vien_id = kh.sinh_vien_id AND h2.hold_id <> kh.hold_id) AS so_lan_khoa_truoc,
+            (SELECT COALESCE(SUM(hp.so_tin_chi), 0)
+               FROM chuong_trinh_dao_tao c JOIN hoc_phan hp ON hp.hoc_phan_id = c.hoc_phan_id
+              WHERE c.nganh_id = lhc.nganh_id AND c.loai_hp = 'BAT_BUOC'
+                AND c.hoc_ky_goi_y = (hk.nam - lhc.nam_nhap_hoc) * 2 + hk.so_thu_tu
+                AND NOT EXISTS (SELECT 1 FROM dang_ky d JOIN lop_hoc_phan l ON l.lop_hp_id = d.lop_hp_id
+                                 WHERE d.sinh_vien_id = sv.sinh_vien_id AND d.trang_thai = 'DA_DANG_KY'
+                                   AND l.hoc_ky_id = hk.hoc_ky_id AND l.hoc_phan_id = c.hoc_phan_id)) AS tc_bat_buoc_bo_lo,
+            COUNT(*) OVER (PARTITION BY kh.loai_khoa)                             AS so_sv_cung_loai
+    FROM khoa_hieu_luc kh
+    CROSS JOIN hk
+    JOIN sinh_vien sv       ON sv.sinh_vien_id = kh.sinh_vien_id
+    JOIN lop_hanh_chinh lhc ON lhc.lop_id = sv.lop_id
+    LEFT JOIN tai_khoan tk  ON tk.tai_khoan_id = kh.nguoi_tao_id
+)
+SELECT  chi_tiet.*,
+        CASE WHEN loai_khoa = 'KY_LUAT'                          THEN '4 - Theo quyết định kỷ luật'
+             WHEN tc_bat_buoc_bo_lo >= 10                        THEN '1 - Gấp: bỏ lỡ nhiều TC bắt buộc'
+             WHEN loai_khoa IN ('HOC_PHI', 'HANH_CHINH')         THEN '2 - Nhắc hoàn thành nghĩa vụ'
+             ELSE                                                     '3 - Tư vấn học vụ' END AS muc_uu_tien
+FROM chi_tiet
+ORDER BY muc_uu_tien, tc_bat_buoc_bo_lo DESC, ma_sv;
+
+
+-- =============================================================================
+-- Q10. Lịch sử điều chỉnh điểm sau công bố (UC19, BR14) – đọc nhật ký JSON
+-- (Lê Duy Anh)
+-- -----------------------------------------------------------------------------
+-- CÂU HỎI: Trong khoảng [@tu_ngay, @den_ngay), liệt kê mọi lần sửa điểm SAU khi đã công bố:
+--   sinh viên, học phần, lớp, điểm thi/điểm QT trước → sau, điểm tổng kết trước → sau, kết quả có
+--   đổi từ "Không đạt" sang "Đạt" (hoặc ngược lại) không, ai sửa, lý do; kèm số lần mỗi cán bộ đã sửa
+--   trong kỳ báo cáo — phục vụ thanh tra/kiểm soát việc sửa điểm.
+-- KỸ THUẬT:
+--   • Hàm JSON: toán tử ->> (JSON_UNQUOTE(JSON_EXTRACT())) đọc du_lieu_cu / du_lieu_moi của audit_logs,
+--     CAST(... AS DECIMAL(4,2)); COALESCE khi bản ghi cũ không lưu điểm QT.
+--   • JOIN theo khóa lưu dạng chuỗi: d.dang_ky_id = CAST(a.khoa_ban_ghi AS UNSIGNED).
+--   • Lọc hanh_dong + khoảng thời gian dùng chỉ mục ix_audit_hd_tg (hanh_dong, thoi_gian).
+--   • Biểu thức tính điểm tổng kết từ trọng số học phần; CASE so sánh trạng thái đạt;
+--     COUNT() OVER (PARTITION BY người sửa) — số lần sửa của từng cán bộ.
+-- =============================================================================
+SET @tu_ngay  = '2023-01-01 00:00:00';
+SET @den_ngay = '2027-01-01 00:00:00';
+
+WITH sua AS (
+    SELECT  a.audit_id, a.thoi_gian, a.tai_khoan_id, a.ly_do,
+            CAST(a.khoa_ban_ghi AS UNSIGNED)                                   AS dang_ky_id,
+            CAST(a.du_lieu_cu  ->> '$.diem_thi' AS DECIMAL(4,2))              AS thi_cu,
+            CAST(a.du_lieu_moi ->> '$.diem_thi' AS DECIMAL(4,2))              AS thi_moi,
+            CAST(a.du_lieu_cu  ->> '$.diem_qua_trinh' AS DECIMAL(4,2))        AS qt_cu_json,
+            CAST(a.du_lieu_moi ->> '$.diem_qua_trinh' AS DECIMAL(4,2))        AS qt_moi_json
+    FROM audit_logs a
+    WHERE a.hanh_dong = 'SUA_DIEM_SAU_CONG_BO'
+      AND a.thoi_gian >= @tu_ngay AND a.thoi_gian < @den_ngay
+),
+tinh AS (
+    SELECT  s.*, sv.ma_sv, CONCAT(sv.ho_dem, ' ', sv.ten) AS ho_ten, hp.ma_hp, hp.ten_hp, l.ma_lop_hp,
+            COALESCE(s.qt_cu_json,  k.diem_qua_trinh) AS qt_cu,
+            COALESCE(s.qt_moi_json, k.diem_qua_trinh) AS qt_moi,
+            hp.ty_le_qua_trinh AS w,
+            COALESCE(t.ten_hien_thi, t.ten_dang_nhap, '(hệ thống)') AS nguoi_sua
+    FROM sua s
+    JOIN dang_ky d          ON d.dang_ky_id = s.dang_ky_id
+    JOIN ket_qua_hoc_tap k  ON k.dang_ky_id = d.dang_ky_id
+    JOIN sinh_vien sv       ON sv.sinh_vien_id = d.sinh_vien_id
+    JOIN lop_hoc_phan l     ON l.lop_hp_id = d.lop_hp_id
+    JOIN hoc_phan hp        ON hp.hoc_phan_id = l.hoc_phan_id
+    LEFT JOIN tai_khoan t   ON t.tai_khoan_id = s.tai_khoan_id
+)
+SELECT  DATE_FORMAT(thoi_gian, '%d/%m/%Y %H:%i')                              AS thoi_gian_sua,
+        ma_sv, ho_ten, ma_hp, ten_hp, ma_lop_hp,
+        CONCAT(qt_cu, ' → ', qt_moi)                                          AS diem_qt,
+        CONCAT(thi_cu, ' → ', thi_moi)                                        AS diem_thi,
+        ROUND(qt_cu * w + thi_cu * (1 - w), 1)                                AS tong_ket_cu,
+        ROUND(qt_moi * w + thi_moi * (1 - w), 1)                              AS tong_ket_moi,
+        CASE WHEN ROUND(qt_cu * w + thi_cu * (1 - w), 1) < 4 AND ROUND(qt_moi * w + thi_moi * (1 - w), 1) >= 4
+                  THEN 'Không đạt → Đạt'
+             WHEN ROUND(qt_cu * w + thi_cu * (1 - w), 1) >= 4 AND ROUND(qt_moi * w + thi_moi * (1 - w), 1) < 4
+                  THEN 'Đạt → Không đạt'
+             ELSE 'Không đổi kết quả' END                                     AS thay_doi_ket_qua,
+        nguoi_sua,
+        COUNT(*) OVER (PARTITION BY nguoi_sua)                                AS so_lan_sua_cua_can_bo,
+        ly_do
+FROM tinh
+ORDER BY thoi_gian DESC;
+
+
+-- =============================================================================
+-- Q18. Chuỗi học phần điều kiện (đệ quy) của một học phần và tình trạng của sinh viên (BR06)
+-- (Lê Duy Anh)
+-- -----------------------------------------------------------------------------
+-- CÂU HỎI: Muốn học @ma_hp_dich (mặc định IT3107 – Xử lý ngôn ngữ tự nhiên) thì phải qua những học
+--   phần nào, trực tiếp và gián tiếp, ở cấp nào, theo đường đi nào? Với sinh viên @ma_sv_xet, từng
+--   học phần trong chuỗi đã đạt / đang học / chưa học — để cố vấn học tập lập lộ trình.
+-- KỸ THUẬT:
+--   • CTE ĐỆ QUY (WITH RECURSIVE): phần neo = điều kiện trực tiếp; phần đệ quy nối hoc_phan_dieu_kien
+--     với chính kết quả cấp trước (đồ thị tự tham chiếu N–N).
+--   • Ghi đường đi (CONCAT chuỗi), độ sâu (cap); chặn vòng lặp bằng FIND_IN_SET trên chuỗi id đã đi
+--     qua và giới hạn độ sâu – phòng khi dữ liệu cũ lỡ có chu trình (trigger trg_hpdk_bi đã chặn mới).
+--   • Gom các đường đi tới cùng 1 học phần: MIN(cap), GROUP_CONCAT(DISTINCT …).
+--   • LEFT JOIN view v_bang_diem (điểm đã công bố) + EXISTS kiểm tra đang học → CASE tình trạng.
+-- =============================================================================
+SET @ma_hp_dich = 'IT3107' COLLATE utf8mb4_unicode_ci;
+SET @ma_sv_xet  = '2301010001' COLLATE utf8mb4_unicode_ci;   -- bộ demo: dùng '2401010001'
+
+WITH RECURSIVE chuoi (hoc_phan_id, cap, loai_dieu_kien, duong_di, da_qua) AS (
+    SELECT c.hoc_phan_dk_id, 1, c.loai_dieu_kien,
+           CAST(CONCAT(goc.ma_hp, ' ← ', dk.ma_hp) AS CHAR(500)),
+           CAST(CONCAT(goc.hoc_phan_id, ',', dk.hoc_phan_id) AS CHAR(500))
+    FROM hoc_phan goc
+    JOIN hoc_phan_dieu_kien c ON c.hoc_phan_id = goc.hoc_phan_id
+    JOIN hoc_phan dk          ON dk.hoc_phan_id = c.hoc_phan_dk_id
+    WHERE goc.ma_hp = @ma_hp_dich
+    UNION ALL
+    SELECT c.hoc_phan_dk_id, ch.cap + 1, c.loai_dieu_kien,
+           CONCAT(ch.duong_di, ' ← ', dk.ma_hp),
+           CONCAT(ch.da_qua, ',', dk.hoc_phan_id)
+    FROM chuoi ch
+    JOIN hoc_phan_dieu_kien c ON c.hoc_phan_id = ch.hoc_phan_id
+    JOIN hoc_phan dk          ON dk.hoc_phan_id = c.hoc_phan_dk_id
+    WHERE FIND_IN_SET(c.hoc_phan_dk_id, ch.da_qua) = 0     -- chặn vòng lặp
+      AND ch.cap < 15                                      -- chặn độ sâu bất thường
+),
+gom AS (
+    SELECT hoc_phan_id, MIN(cap) AS cap_gan_nhat,
+           GROUP_CONCAT(DISTINCT loai_dieu_kien ORDER BY loai_dieu_kien) AS loai,
+           GROUP_CONCAT(duong_di ORDER BY cap SEPARATOR ' | ')            AS cac_duong_di
+    FROM chuoi
+    GROUP BY hoc_phan_id
+),
+sv AS (SELECT sinh_vien_id FROM sinh_vien WHERE ma_sv = @ma_sv_xet)
+SELECT  g.cap_gan_nhat AS cap,
+        hp.ma_hp,
+        hp.ten_hp,
+        hp.so_tin_chi,
+        g.loai          AS loai_dieu_kien,
+        g.cac_duong_di  AS duong_di,
+        CASE WHEN bd.diem_tot_nhat >= 4.0 THEN CONCAT('Đã đạt (', bd.diem_tot_nhat, ')')
+             WHEN EXISTS (SELECT 1 FROM dang_ky d JOIN lop_hoc_phan l ON l.lop_hp_id = d.lop_hp_id
+                           WHERE d.sinh_vien_id = (SELECT sinh_vien_id FROM sv) AND d.trang_thai = 'DA_DANG_KY'
+                             AND l.hoc_phan_id = hp.hoc_phan_id AND l.diem_cong_bo_luc IS NULL)
+                  THEN 'Đang học / chờ công bố'
+             WHEN bd.diem_tot_nhat IS NOT NULL THEN CONCAT('Chưa đạt (', bd.diem_tot_nhat, ')')
+             ELSE 'Chưa học' END                                           AS tinh_trang_sinh_vien
+FROM gom g
+JOIN hoc_phan hp ON hp.hoc_phan_id = g.hoc_phan_id
+LEFT JOIN (SELECT ma_hp, MAX(diem_tong_ket) AS diem_tot_nhat
+             FROM v_bang_diem WHERE sinh_vien_id = (SELECT sinh_vien_id FROM sv)
+            GROUP BY ma_hp) bd ON bd.ma_hp = hp.ma_hp
+ORDER BY g.cap_gan_nhat, hp.ma_hp;
 
 
 -- =============================================================================
