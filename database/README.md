@@ -1,5 +1,28 @@
 Thư mục chứa script SQL, stored procedure, function, trigger, view, phân quyền, truy vấn và sao lưu/phục hồi của hệ thống.
 
+## Thứ tự chạy đầy đủ (môi trường mới)
+
+```bash
+docker compose up -d
+mysql -u root -p --default-character-set=utf8mb4 < database/migrations/01_create_tables_mysql.sql                  # 20 bảng
+mysql -u root -p --default-character-set=utf8mb4 dang_ky_hoc_phan < database/seed/02_seed_demo.sql                   # hoặc 03 / 04
+for f in functions views triggers procedures; do
+  mysql -u root -p --default-character-set=utf8mb4 dang_ky_hoc_phan < database/programmability/$f.sql
+done
+mysql -u root -p --default-character-set=utf8mb4 dang_ky_hoc_phan < database/performance/indexes.sql
+mysql -u root -p --default-character-set=utf8mb4 < database/security/roles_and_grants.sql                           # app_rw, reporting_ro, …
+mysql -u root -p --default-character-set=utf8mb4 dang_ky_hoc_phan -t < database/queries.sql
+```
+
+| Thư mục | Người phụ trách | Nội dung |
+|---|---|---|
+| `migrations/`, `seed/`, `queries.sql` (Q01, Q02, Q06, Q20) | Nguyễn Hoàng Anh | Lược đồ 20 bảng, dữ liệu mẫu |
+| `programmability/` | Lê Duy Anh | 4 function, 5 stored procedure, 23 trigger, 7 view + bộ kiểm thử 49 ca (xem `programmability/README.md`) |
+| `security/` | Lê Duy Anh | Vai trò & phân quyền `db_migrator`, `app_rw`, `reporting_ro`, `db_backup` + kiểm thử 28 ca |
+| `performance/` | Lê Duy Anh | Chỉ mục, EXPLAIN / EXPLAIN ANALYZE trước – sau, test 50 SV tranh 1 chỗ (`explain_benchmark.md`) |
+| `backup/` | Lê Duy Anh | Sao lưu / phục hồi mysqldump, kiểm chứng khớp 100% (`backup/README.md`) |
+| `queries.sql` (Q07, Q09, Q10, Q18) | Lê Duy Anh | Thống kê đợt đăng ký, SV bị khóa, lịch sử sửa điểm (JSON), chuỗi tiên quyết đệ quy |
+
 ## Lược đồ, dữ liệu mẫu và truy vấn (phần của Nguyễn Hoàng Anh)
 
 | Đường dẫn | Nội dung |
@@ -72,9 +95,19 @@ Thời gian đo trên bộ 100k:
 | Q06 | Rà soát đăng ký vi phạm tiên quyết / học trước / song hành (BR06) | Chuỗi CTE, MAX(CASE), anti-join, NOT EXISTS tương quan | 0,5 giây |
 | Q20 | Top 3 GPA thang 4 theo lớp hành chính (BR15) | 5 CTE, ROW_NUMBER, DENSE_RANK, AVG/COUNT OVER | 0,3 giây |
 
+Truy vấn của Lê Duy Anh (đo trên bộ 100k đã chạy `performance/indexes.sql`):
+
+| Câu | Nội dung | Kỹ thuật chính | 100k |
+|---|---|---|---:|
+| Q07 | Lượt đăng ký theo ngày × khóa trong đợt, giờ cao điểm | GROUP BY … WITH ROLLUP + GROUPING(), ROW_NUMBER, SUM() OVER, chỉ mục phủ | 0,06 giây |
+| Q09 | SV đang bị khóa đăng ký và số TC bắt buộc bỏ lỡ (UC10, BR04) | Điều kiện hiệu lực theo thời gian, truy vấn con tương quan, COUNT() OVER | 0,02 giây |
+| Q10 | Lịch sử sửa điểm sau công bố (UC19, BR14) | Hàm JSON `->>`, CAST, join khóa chuỗi, COUNT() OVER | 0,01 giây |
+| Q18 | Chuỗi học phần điều kiện đệ quy + tình trạng SV (BR06) | WITH RECURSIVE, đường đi, chặn vòng lặp, view `v_bang_diem` | 0,2 giây |
+
 ### Sinh lại
 
 Cần Python 3.10+. Random seed cố định, nên chạy lại ra đúng file cũ.
+Mỗi file seed bật `SET @ctx_nap_du_lieu = 1` ở đầu (và tắt ở cuối) để nạp lại được kể cả khi trigger đã tồn tại.
 
 ```bash
 cd database/seed/generator

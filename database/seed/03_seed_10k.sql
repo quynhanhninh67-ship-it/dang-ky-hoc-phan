@@ -13,6 +13,9 @@
 SET NAMES utf8mb4 COLLATE utf8mb4_unicode_ci;
 USE dang_ky_hoc_phan;
 SET @old_uc = @@unique_checks; SET unique_checks = 0;
+-- Chế độ nạp hàng loạt: trigger (database/programmability/triggers.sql) bỏ qua kiểm tra,
+-- audit và bộ đếm sĩ số vì dữ liệu nạp vào đã nhất quán sẵn. Tắt lại ở cuối file.
+SET @ctx_nap_du_lieu = 1;
 
 -- Xóa dữ liệu cũ (thứ tự ngược phụ thuộc)
 SET FOREIGN_KEY_CHECKS = 0;
@@ -25765,6 +25768,7 @@ INSERT INTO audit_logs (audit_id, thoi_gian, tai_khoan_id, hanh_dong, bang_tac_d
 
 COMMIT;
 SET unique_checks = @old_uc;
+SET @ctx_nap_du_lieu = NULL;
 
 -- Kiểm tra số dòng từng bảng
 SELECT 'khoa' AS bang, COUNT(*) AS so_dong FROM khoa

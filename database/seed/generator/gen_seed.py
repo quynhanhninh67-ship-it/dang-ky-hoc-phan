@@ -836,6 +836,9 @@ class Gen:
                   "SET NAMES utf8mb4 COLLATE utf8mb4_unicode_ci;",
                   "USE dang_ky_hoc_phan;",
                   "SET @old_uc = @@unique_checks; SET unique_checks = 0;",
+                  "-- Chế độ nạp hàng loạt: trigger (database/programmability/triggers.sql) bỏ qua kiểm tra,",
+                  "-- audit và bộ đếm sĩ số vì dữ liệu nạp vào đã nhất quán sẵn. Tắt lại ở cuối file.",
+                  "SET @ctx_nap_du_lieu = 1;",
                   "",
                   "-- Xóa dữ liệu cũ (thứ tự ngược phụ thuộc)",
                   "SET FOREIGN_KEY_CHECKS = 0;"]
@@ -845,7 +848,7 @@ class Gen:
 
     def footer(self):
         parts = [f"SELECT '{t.name}' AS bang, COUNT(*) AS so_dong FROM {t.name}" for t in TABLES]
-        return ("\nCOMMIT;\nSET unique_checks = @old_uc;\n\n-- Kiểm tra số dòng từng bảng\n" +
+        return ("\nCOMMIT;\nSET unique_checks = @old_uc;\nSET @ctx_nap_du_lieu = NULL;\n\n-- Kiểm tra số dòng từng bảng\n" +
                 "\nUNION ALL ".join(parts) + ";\n")
 
 
