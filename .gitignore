@@ -2,3 +2,5 @@
 .env
 backups/
 __pycache__/
+app/target/
+published-updates/
