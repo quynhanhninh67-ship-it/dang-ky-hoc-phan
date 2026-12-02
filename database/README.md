@@ -1,5 +1,7 @@
 Thư mục chứa script SQL, stored procedure, function, trigger, view, phân quyền, truy vấn và sao lưu/phục hồi của hệ thống.
 
+Các truy vấn Backend Java Q05, Q08, Q12, Q13 được bổ sung trong `database/queries.sql`.
+
 ## Thứ tự chạy đầy đủ (môi trường mới)
 
 ```bash
