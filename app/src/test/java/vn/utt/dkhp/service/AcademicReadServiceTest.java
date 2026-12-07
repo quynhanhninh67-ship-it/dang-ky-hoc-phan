@@ -4,6 +4,7 @@ import org.junit.jupiter.api.Test;
 import vn.utt.dkhp.model.OpenCourseSection;
 import vn.utt.dkhp.model.RegistrationRecord;
 import vn.utt.dkhp.model.Role;
+import vn.utt.dkhp.model.TimetableEntry;
 import vn.utt.dkhp.model.UserSession;
 import vn.utt.dkhp.repository.AcademicReadRepository;
 
@@ -22,6 +23,27 @@ class AcademicReadServiceTest {
 
         assertTrue(history.isEmpty());
         assertEquals(42, repository.studentId);
+    }
+
+    @Test
+    void studentCanReadOwnTimetable() throws Exception {
+        FakeAcademicRepository repository = new FakeAcademicRepository();
+
+        List<TimetableEntry> timetable = new AcademicReadService(repository)
+                .findTimetable(student(), 42, " 20261 ");
+
+        assertTrue(timetable.isEmpty());
+        assertEquals(42, repository.studentId);
+        assertEquals("20261", repository.semesterCode);
+    }
+
+    @Test
+    void studentCannotReadAnotherStudentsTimetable() {
+        FakeAcademicRepository repository = new FakeAcademicRepository();
+
+        assertThrows(SecurityException.class,
+                () -> new AcademicReadService(repository).findTimetable(student(), 43, "20261"));
+        assertFalse(repository.called);
     }
 
     @Test
@@ -50,6 +72,7 @@ class AcademicReadServiceTest {
     private static final class FakeAcademicRepository implements AcademicReadRepository {
         private boolean called;
         private int studentId;
+        private String semesterCode;
 
         @Override
         public List<OpenCourseSection> findOpenSections(int studentId, String semesterCode, String keyword) {
@@ -63,6 +86,14 @@ class AcademicReadServiceTest {
                 throws SQLException {
             called = true;
             this.studentId = studentId;
+            return List.of();
+        }
+
+        @Override
+        public List<TimetableEntry> findTimetable(int studentId, String semesterCode) {
+            called = true;
+            this.studentId = studentId;
+            this.semesterCode = semesterCode;
             return List.of();
         }
     }
