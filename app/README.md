@@ -1,0 +1,35 @@
+# Backend Java
+
+Backend Java 21 dùng JDBC kết nối MySQL và tích hợp với các stored procedure hiện có.
+
+## Cấu hình
+
+1. Cài Java 21 và Maven.
+2. Tạo `.env` ở thư mục gốc từ `.env.example`, sau đó điền thông tin MySQL cục bộ. Có thể đặt biến môi trường để ghi đè cấu hình `.env`.
+3. Khởi tạo MySQL và các bảng, seed, routine, view, grants theo hướng dẫn tại `database/README.md`.
+4. Chạy Maven từ thư mục `app`:
+
+```shell
+mvn test
+```
+
+`Database` dùng MySQL `DataSource`, đọc cấu hình từ environment/system properties hoặc `.env` ở thư mục hiện hành hay tối đa hai thư mục cha.
+
+## Thành phần hiện có
+
+- `Database`: mở kết nối JDBC bằng tài khoản ứng dụng, không ghi thông tin xác thực vào mã nguồn.
+- `AuthenticationService`: xác thực hash BCrypt trong `tai_khoan`, chặn tài khoản bị khóa và cập nhật lần đăng nhập gần nhất.
+- `AcademicReadService`: tra cứu lớp đang mở trong CTĐT của sinh viên, hiển thị điều kiện tiên quyết/xung đột lịch và xem lịch sử đăng ký; chỉ cho sinh viên xem dữ liệu của chính mình.
+- `CourseRegistrationService`: kiểm soát vai trò và gọi `sp_register_course` / `sp_drop_course`. Các điều kiện học vụ, giao dịch, chống gửi lặp và kiểm tra quyền ở cấp dữ liệu do stored procedure thực hiện. Lỗi deadlock/lock-wait-timeout được thử lại tối đa ba lần; yêu cầu đăng ký giữ nguyên UUID idempotency qua các lần thử.
+- `ProcedureResult`: trả lại mã kết quả/thông báo nghiệp vụ từ stored procedure; `DA_XU_LY` được xem là xử lý thành công không lặp tác dụng.
+
+Các truy vấn được phân công cho Backend Java nằm trong `database/queries.sql` (Q05, Q08, Q12, Q13), theo yêu cầu của nhóm. Q12/Q13 gọi stored procedure thay vì tự sửa bảng đăng ký để giữ nguyên transaction, phân quyền và idempotency.
+
+Ví dụ đăng ký lớp từ phần giao diện:
+
+```java
+var service = new CourseRegistrationService(new JdbcCourseRegistrationRepository());
+var result = service.register(userSession, userSession.studentId(), sectionId, requestId);
+```
+
+`requestId` là UUID ổn định cho cùng một yêu cầu đăng ký và cần được giữ lại nếu giao diện thử gửi lại do timeout.
