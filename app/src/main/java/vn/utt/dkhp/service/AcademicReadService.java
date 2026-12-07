@@ -3,6 +3,7 @@ package vn.utt.dkhp.service;
 import vn.utt.dkhp.model.OpenCourseSection;
 import vn.utt.dkhp.model.RegistrationRecord;
 import vn.utt.dkhp.model.Role;
+import vn.utt.dkhp.model.TimetableEntry;
 import vn.utt.dkhp.model.UserSession;
 import vn.utt.dkhp.repository.AcademicReadRepository;
 
@@ -30,6 +31,15 @@ public final class AcademicReadService {
             UserSession user, int studentId, String semesterCode) throws SQLException {
         requireAcademicReadAccess(user, studentId);
         return academics.findRegistrationHistory(studentId, semesterCode);
+    }
+
+    public List<TimetableEntry> findTimetable(
+            UserSession user, int studentId, String semesterCode) throws SQLException {
+        requireAcademicReadAccess(user, studentId);
+        if (semesterCode == null || semesterCode.isBlank()) {
+            throw new IllegalArgumentException("semesterCode must not be blank");
+        }
+        return academics.findTimetable(studentId, semesterCode.trim());
     }
 
     private static void requireAcademicReadAccess(UserSession user, int studentId) {
