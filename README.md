@@ -13,19 +13,18 @@
 5. **Tạ Đức Anh** — Phát triển Giao diện & Kiểm thử (Java Swing / Kiểm thử)
 
 ## Kiến trúc & Công nghệ
-- **Cơ sở dữ liệu:** MySQL (`utf8mb4`), thiết kế đạt chuẩn tối thiểu 3NF (20 bảng), Stored Procedure, Function, Trigger, View (có view phân quyền), Index, phân quyền vai trò (`db_migrator`, `app_rw`, `reporting_ro`) và sao lưu/phục hồi bằng `mysqldump`.
-- **Tầng ứng dụng & giao diện:** Java / JDBC / DAO / Service và giao diện desktop Java Swing trên NetBeans.
-- **Kiểm thử & triển khai:** Testcontainers trên MySQL thật, `docker-compose.yml` và `.env.example`.
+- **Cơ sở dữ liệu:** MySQL (`utf8mb4`), thiết kế đạt chuẩn 3NF (20 bảng), Stored Procedure, Function, Trigger, View (có view phân quyền), Index, phân quyền vai trò (`db_migrator`, `app_rw`, `reporting_ro`) và sao lưu/phục hồi bằng `mysqldump`.
+- **Ứng dụng & giao diện:** Java / JDBC / DAO / Service và giao diện desktop Java Swing trên NetBeans.
+- **Kiểm thử & triển khai:** Kiểm thử tích hợp/tự động với MySQL, `docker-compose.yml` và `.env.example`.
 
 ## Cấu trúc thư mục
 ```text
 dang-ky-hoc-phan/
 ├── app/                   # Mã nguồn Java (tầng nghiệp vụ/DAO/JDBC & Swing)
 ├── database/              # Migration, SQL, thủ tục, hàm, trigger, view, seed, backup
-├── docs/                  # Đặc tả, ERD, từ điển dữ liệu, báo cáo, slide, kiểm thử
-├── tests/
-│   └── testcontainers/      # Kiểm thử tự động Testcontainers trên MySQL
+├── docs/                  # Đặc tả nghiệp vụ, tài liệu thiết kế & kiểm thử
+├── tests/                 # Kịch bản & mã kiểm thử hệ thống/CSDL
 ├── .env.example           # Mẫu biến môi trường kết nối CSDL (không chứa bí mật thật)
 ├── docker-compose.yml     # Dựng dịch vụ MySQL cục bộ
-├── CONTRIBUTING.md        # Quy định đóng góp mã nguồn, nhánh, PR & review chéo
-└── README.md              # Tổng quan dự án và hướng dẫn khởi tạo
+├── CONTRIBUTING.md        # Quy định làm việc trên nhánh, PR & review chéo
+└── README.md              # Tổng quan dự án và hướng dẫn khởi tạo nhanh
