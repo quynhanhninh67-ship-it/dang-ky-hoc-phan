@@ -202,7 +202,7 @@ class MysqlIntegrationTest {
 
     private static Connection openRootConnection() throws SQLException {
         String url = "jdbc:mysql://" + MYSQL.getHost() + ":" + MYSQL.getMappedPort(3306) + "/" + DATABASE
-                + "?characterEncoding=UTF-8&serverTimezone=Asia/Ho_Chi_Minh";
+                + "?characterEncoding=UTF-8&serverTimezone=Asia/Ho_Chi_Minh&allowMultiQueries=true";
         return DriverManager.getConnection(url, "root", ROOT_PASSWORD);
     }
 
