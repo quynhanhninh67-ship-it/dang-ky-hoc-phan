@@ -43,7 +43,7 @@ class MysqlIntegrationTest {
             .withUsername("app_rw")
             .withPassword(APP_PASSWORD)
             .withEnv("MYSQL_ROOT_PASSWORD", ROOT_PASSWORD)
-            .withCommand("mysqld", "--init-connect=SET @ctx_thoi_diem='2026-12-01 10:00:00'").withLogConsumer(frame -> System.out.print(frame.getUtf8String()));
+            .withCommand("mysqld", "--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci", "--init-connect=SET @ctx_thoi_diem='2026-12-01 10:00:00'").withLogConsumer(frame -> System.out.print(frame.getUtf8String()));
 
     private static final String[] DATABASE_SCRIPTS = {
             "database/migrations/01_create_tables_mysql.sql",
