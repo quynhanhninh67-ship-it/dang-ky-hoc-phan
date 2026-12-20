@@ -888,3 +888,132 @@ SET @thong_bao = NULL;
 
 CALL sp_drop_course(@dang_ky_id, @ly_do_huy, @tai_khoan_id, @ket_qua, @thong_bao);
 SELECT @ket_qua AS ket_qua, @thong_bao AS thong_bao;
+
+
+-- =============================================================================
+-- Q14. Thời khóa biểu học kỳ của sinh viên qua view (UC14, BR09)
+-- (Tạ Đức Anh)
+-- -----------------------------------------------------------------------------
+-- CÂU HỎI: Với @ma_sv và @ma_hoc_ky, hiển thị các buổi học còn hiệu lực theo thứ,
+--   tiết, phòng, học phần, lớp và giảng viên. Lượt đã hủy không xuất hiện.
+-- KỸ THUẬT:
+--   • Đọc view v_thoi_khoa_bieu, view chỉ chứa lượt DA_DANG_KY và nối sẵn lịch học.
+--   • Lọc theo mã sinh viên / học kỳ và sắp xếp theo thứ, tiết bắt đầu.
+-- GIẢI THÍCH: Dùng cùng nguồn dữ liệu chuẩn với UC14, tránh tự lặp lại điều kiện đăng ký
+--   hiệu lực và không hiển thị điểm chưa công bố. Ứng dụng phải xác minh mã sinh viên
+--   thuộc phiên đăng nhập trước khi chạy câu truy vấn này.
+-- =============================================================================
+SET @ma_sv = '2401010001' COLLATE utf8mb4_unicode_ci;
+SET @ma_hoc_ky = '20261' COLLATE utf8mb4_unicode_ci;
+
+SELECT  ten_thu,
+        tiet_bat_dau,
+        tiet_ket_thuc,
+        CONCAT('Tuần ', tuan_bat_dau, '–', tuan_ket_thuc) AS tuan_hoc,
+        ma_hp,
+        ten_hp,
+        so_tin_chi,
+        ma_lop_hp,
+        ma_phong,
+        loai_phong,
+        giang_vien
+FROM v_thoi_khoa_bieu
+WHERE ma_sv = @ma_sv
+  AND ma_hoc_ky = @ma_hoc_ky
+ORDER BY thu, tiet_bat_dau, ma_hp;
+
+
+-- =============================================================================
+-- Q15. Danh sách sinh viên đăng ký một lớp học phần (UC15, BR01)
+-- (Tạ Đức Anh)
+-- -----------------------------------------------------------------------------
+-- CÂU HỎI: Với @lop_hp_id, liệt kê sinh viên đã đăng ký lớp được phân công giảng dạy,
+--   trạng thái đăng ký và thời điểm đăng ký; giữ cả lượt đã hủy để đối soát lịch sử.
+-- KỸ THUẬT:
+--   • Nối dang_ky với sinh_vien và lớp hành chính; lọc theo khóa lớp học phần.
+--   • Không lấy thông tin liên hệ / hồ sơ cá nhân ngoài phạm vi danh sách lớp.
+-- GIẢI THÍCH: Câu truy vấn phục vụ giảng viên xem danh sách lớp phụ trách; thao tác này
+--   cần xác minh quyền ở tầng ứng dụng trước khi đưa mã lớp vào truy vấn.
+-- =============================================================================
+SET @lop_hp_id = 1;
+
+SELECT  sv.ma_sv,
+        CONCAT(sv.ho_dem, ' ', sv.ten) AS ho_ten,
+        lhc.ma_lop,
+        d.trang_thai,
+        d.thoi_gian_dang_ky,
+        d.thoi_gian_huy
+FROM dang_ky d
+JOIN sinh_vien sv ON sv.sinh_vien_id = d.sinh_vien_id
+JOIN lop_hanh_chinh lhc ON lhc.lop_id = sv.lop_id
+WHERE d.lop_hp_id = @lop_hp_id
+ORDER BY d.trang_thai, sv.ma_sv;
+
+
+-- =============================================================================
+-- Q17. Bảng điểm đã công bố của một sinh viên trong học kỳ (UC18, BR14, BR15)
+-- (Tạ Đức Anh)
+-- -----------------------------------------------------------------------------
+-- CÂU HỎI: Với @ma_sv và @ma_hoc_ky, hiển thị điểm quá trình, điểm thi, tổng kết,
+--   điểm chữ, điểm hệ 4 và kết quả đạt/trượt cho các học phần đã công bố.
+-- KỸ THUẬT:
+--   • Đọc view v_bang_diem, view chỉ chứa điểm đã công bố và đã tính điểm theo trọng số.
+--   • Lọc theo mã sinh viên và học kỳ; không tự tính lại quy đổi điểm tại báo cáo.
+-- GIẢI THÍCH: Bảo đảm giao diện/báo cáo không làm lộ điểm khi lớp chưa công bố (BR14),
+--   đồng thời dùng chung quy tắc quy đổi với GPA tích lũy. Ứng dụng phải xác minh mã
+--   sinh viên thuộc phiên đăng nhập trước khi chạy câu truy vấn này.
+-- =============================================================================
+SET @ma_sv = '2401010001' COLLATE utf8mb4_unicode_ci;
+SET @ma_hoc_ky = '20252' COLLATE utf8mb4_unicode_ci;
+
+SELECT  ma_hp,
+        ten_hp,
+        ma_lop_hp,
+        so_tin_chi,
+        diem_qua_trinh,
+        diem_thi,
+        diem_tong_ket,
+        diem_chu,
+        diem_he_4,
+        ket_qua
+FROM v_bang_diem
+WHERE ma_sv = @ma_sv
+  AND ma_hoc_ky = @ma_hoc_ky
+ORDER BY ma_hp, ma_lop_hp;
+
+
+-- =============================================================================
+-- Q19. Lịch sử điều chỉnh điểm sau công bố của một sinh viên (UC19, BR14, BR17)
+-- (Tạ Đức Anh)
+-- -----------------------------------------------------------------------------
+-- CÂU HỎI: Với @ma_sv và @ma_hoc_ky, liệt kê các lần điều chỉnh điểm đã công bố,
+--   gồm dữ liệu trước/sau, người thực hiện và lý do được ghi nhận trong audit_logs.
+-- KỸ THUẬT:
+--   • Lọc audit_logs theo hành động và kỳ; nối khóa bản ghi dạng chuỗi tới dang_ky.
+--   • Trích điểm từ JSON bằng ->>; giữ nguyên lý do và thời điểm phục vụ đối soát.
+-- GIẢI THÍCH: Chỉ hiển thị bản ghi SUA_DIEM_SAU_CONG_BO, không làm thay đổi nhật ký
+--   append-only và không dùng truy vấn này thay cho quyền xem dữ liệu ở tầng ứng dụng.
+-- =============================================================================
+SET @ma_sv = '2401010001' COLLATE utf8mb4_unicode_ci;
+SET @ma_hoc_ky = '20252' COLLATE utf8mb4_unicode_ci;
+
+SELECT  a.thoi_gian,
+        hp.ma_hp,
+        lhp.ma_lop_hp,
+        a.du_lieu_cu ->> '$.diem_qua_trinh' AS diem_qua_trinh_cu,
+        a.du_lieu_moi ->> '$.diem_qua_trinh' AS diem_qua_trinh_moi,
+        a.du_lieu_cu ->> '$.diem_thi' AS diem_thi_cu,
+        a.du_lieu_moi ->> '$.diem_thi' AS diem_thi_moi,
+        COALESCE(tk.ten_hien_thi, tk.ten_dang_nhap, '(hệ thống)') AS nguoi_dieu_chinh,
+        a.ly_do
+FROM audit_logs a
+JOIN dang_ky d ON d.dang_ky_id = CAST(a.khoa_ban_ghi AS UNSIGNED)
+JOIN sinh_vien sv ON sv.sinh_vien_id = d.sinh_vien_id
+JOIN lop_hoc_phan lhp ON lhp.lop_hp_id = d.lop_hp_id
+JOIN hoc_ky hk ON hk.hoc_ky_id = lhp.hoc_ky_id
+JOIN hoc_phan hp ON hp.hoc_phan_id = lhp.hoc_phan_id
+LEFT JOIN tai_khoan tk ON tk.tai_khoan_id = a.tai_khoan_id
+WHERE a.hanh_dong = 'SUA_DIEM_SAU_CONG_BO'
+  AND sv.ma_sv = @ma_sv
+  AND hk.ma_hoc_ky = @ma_hoc_ky
+ORDER BY a.thoi_gian DESC, a.audit_id DESC;
