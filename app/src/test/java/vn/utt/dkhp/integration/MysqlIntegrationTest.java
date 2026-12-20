@@ -43,7 +43,7 @@ class MysqlIntegrationTest {
             .withUsername("app_rw")
             .withPassword(APP_PASSWORD)
             .withEnv("MYSQL_ROOT_PASSWORD", ROOT_PASSWORD)
-            .withCommand("--init-connect=SET @ctx_thoi_diem='2026-12-01 10:00:00'");
+            .withCommand("mysqld", "--init-connect=SET @ctx_thoi_diem='2026-12-01 10:00:00'").withLogConsumer(frame -> System.out.print(frame.getUtf8String()));
 
     private static final String[] DATABASE_SCRIPTS = {
             "database/migrations/01_create_tables_mysql.sql",
@@ -102,15 +102,15 @@ class MysqlIntegrationTest {
         List<OpenCourseSection> sections =
                 academics.findOpenSections(student, student.studentId(), "20262", "");
         List<OpenCourseSection> filtered =
-                academics.findOpenSections(student, student.studentId(), "20262", "IT2008");
+                academics.findOpenSections(student, student.studentId(), "20262", "IT3106");
         List<RegistrationRecord> history =
                 academics.findRegistrationHistory(student, student.studentId(), "20262");
         var timetable = academics.findTimetable(student, student.studentId(), "20261");
 
         assertFalse(sections.isEmpty());
         assertFalse(filtered.isEmpty());
-        assertTrue(filtered.stream().allMatch(section -> section.courseCode().contains("IT2008")
-                || section.courseName().contains("IT2008")));
+        assertTrue(filtered.stream().allMatch(section -> section.courseCode().contains("IT3106")
+                || section.courseName().contains("IT3106")));
         assertFalse(history.isEmpty());
         assertFalse(timetable.isEmpty());
         for (RegistrationRecord record : history) {
