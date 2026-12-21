@@ -10,6 +10,10 @@ docker compose up --build -d
 
 Compose mới tự khởi tạo migration, seed demo và toàn bộ programmability/index/roles khi volume trống; khởi động API Java/Hibernate sau khi DB sẵn sàng. **Không chạy lại thủ công migration/seed nếu DB đang dùng hoặc đã được Compose khởi tạo.** Xem `docs/quynh-anh/bo-sung-yeu-cau-bat-buoc.md`.
 
+## Flyway migration có kiểm soát phiên bản
+
+`database/migrations/flyway/V1__create_schema.sql` đóng băng đúng 20 bảng nghiệp vụ từ DDL gốc của nhóm, bỏ phần DROP bảng. Kiểm thử tích hợp khởi tạo MySQL mới bằng Flyway 10.20.1, kiểm tra checksum, đúng 20 bảng và chạy lại không áp dụng migration lần hai. Bảng `flyway_schema_history` là metadata của công cụ, không phải bảng nghiệp vụ. Sau migration, test nạp seed và các routine gốc. Compose giữ cơ chế init volume mới đã kiểm thử; không áp dụng Flyway V1 lên CSDL đã có dữ liệu. Xem `docs/quynh-anh/hoan-tat-minh-chung.md`.
+
 ## Thứ tự chạy thủ công (chỉ MySQL 8 cài sẵn, CSDL mới hoặc DB thử riêng)
 
 ```bash
@@ -41,7 +45,7 @@ mysql -u root -p --default-character-set=utf8mb4 dang_ky_hoc_phan -t < database/
 | `seed/03_seed_10k.sql` | Bộ chuẩn, ≥ 10.000 lượt đăng ký |
 | `seed/04_seed_100k.sql` | Bộ hiệu năng, ≥ 100.000 lượt đăng ký |
 | `seed/generator/` | Script Python sinh migration, seed và tài liệu (`schema.py` là nguồn duy nhất) |
-| `queries.sql` | Truy vấn Q01–Q20 (phần Hoàng Anh: Q01, Q02, Q06, Q20) |
+| `queries.sql` | Truy vấn Q01–Q21 (phần Hoàng Anh: Q01, Q02, Q06, Q20) |
 
 Tài liệu thiết kế (ERD, chuẩn hóa 3NF, từ điển dữ liệu) nằm ở `docs/hoang-anh/`.
 

@@ -50,3 +50,7 @@ Trước bản bổ sung: 29/29 Testcontainers đã PASS. Bổ sung 2 ca kiểm 
 ## Tài liệu kỹ thuật
 - Hibernate ORM 6.6: https://docs.hibernate.org/orm/6.6/quickstart/html_single/
 - Hibernate ProcedureCall: https://docs.hibernate.org/orm/6.6/javadocs/org/hibernate/procedure/ProcedureCall.html
+
+
+## 7. Bổ sung đối chiếu slide 10–12
+Xem `hoan-tat-minh-chung.md`: Q21 dùng GROUP BY + HAVING, Flyway V1 trên MySQL Testcontainers mới, thí nghiệm lost update trước/sau SELECT FOR UPDATE. Mục tiêu sau cập nhật: **33 ca kiểm thử**, chưa được ghi PASS nếu workflow mới chưa xanh. Kết quả 31/31 trước bản cập nhật vẫn là lịch sử.

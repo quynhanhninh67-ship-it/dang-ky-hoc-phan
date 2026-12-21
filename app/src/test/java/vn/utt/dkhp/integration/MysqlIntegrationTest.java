@@ -46,7 +46,6 @@ class MysqlIntegrationTest {
             .withCommand("mysqld", "--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci", "--init-connect=SET @ctx_thoi_diem='2026-12-01 10:00:00'").withLogConsumer(frame -> System.out.print(frame.getUtf8String()));
 
     private static final String[] DATABASE_SCRIPTS = {
-            "database/migrations/01_create_tables_mysql.sql",
             "database/seed/02_seed_demo.sql",
             "database/programmability/functions.sql",
             "database/programmability/views.sql",
@@ -61,7 +60,29 @@ class MysqlIntegrationTest {
     @BeforeAll
     static void initializeDatabase() throws Exception {
         repositoryRoot = findRepositoryRoot();
+        // DDL được Flyway quản lý và chạy thật trên MySQL mới của Testcontainers.
+        var flyway = org.flywaydb.core.Flyway.configure()
+                .dataSource(rootJdbcUrl(), "root", ROOT_PASSWORD)
+                .locations("filesystem:" + repositoryRoot.resolve("database/migrations/flyway"))
+                .defaultSchema(DATABASE)
+                .baselineOnMigrate(false)
+                .cleanDisabled(true)
+                .load();
+        assertEquals(1, flyway.migrate().migrationsExecuted, "Flyway must apply V1");
+        flyway.validate();
+        assertEquals(0, flyway.migrate().migrationsExecuted, "V1 must not be reapplied");
         try (Connection connection = openRootConnection()) {
+            try (var st = connection.createStatement();
+                 var rows = st.executeQuery("""
+                         SELECT COUNT(*) FROM information_schema.tables
+                         WHERE table_schema = 'dang_ky_hoc_phan' AND table_type = 'BASE TABLE'
+                           AND table_name <> 'flyway_schema_history'
+                         """)) {
+                assertTrue(rows.next());
+                assertEquals(20, rows.getInt(1));
+            }
+            System.out.println("PASS Flyway: V1 applied, checksum validated, 20 business tables; rerun applied 0 migrations");
+
             for (String script : DATABASE_SCRIPTS) {
                 executeScript(connection, repositoryRoot.resolve(script));
             }
@@ -575,10 +596,142 @@ st.executeUpdate("INSERT INTO dang_ky(sinh_vien_id,lop_hp_id,dot_id) VALUES (" +
         }
     }
 
-    private static Connection openRootConnection() throws SQLException {
-        String url = "jdbc:mysql://" + MYSQL.getHost() + ":" + MYSQL.getMappedPort(3306) + "/" + DATABASE
+    @Test
+    void q21GroupByHavingReturnsExactlyClassesMeetingMinimumEnrollment() throws Exception {
+        // Execute the actual Q21 from queries.sql, not a copy of that query.
+        String file = Files.readString(repositoryRoot.resolve("database/queries.sql"));
+        int marker = file.indexOf("-- Q21.");
+        assertTrue(marker >= 0);
+        String sql = file.substring(file.indexOf("SELECT l.lop_hp_id", marker)).trim();
+        var actual = new java.util.HashSet<Integer>();
+        try (var c = vn.utt.dkhp.config.Database.getConnection();
+             var st = c.createStatement();
+             var rows = st.executeQuery(sql)) {
+            while (rows.next()) {
+                assertTrue(rows.getInt("so_sinh_vien") >= rows.getInt("si_so_toi_thieu"));
+                assertTrue(actual.add(rows.getInt("lop_hp_id")), "duplicate section");
+            }
+        }
+        var expected = new java.util.HashSet<Integer>();
+        try (var c = vn.utt.dkhp.config.Database.getConnection();
+             var st = c.createStatement();
+             var rows = st.executeQuery("""
+                     SELECT l.lop_hp_id FROM lop_hoc_phan l
+                     WHERE l.si_so_toi_thieu <=
+                       (SELECT COUNT(*) FROM dang_ky d WHERE d.lop_hp_id=l.lop_hp_id
+                          AND d.trang_thai='DA_DANG_KY')
+                     """)) {
+            while (rows.next()) expected.add(rows.getInt(1));
+        }
+        assertFalse(expected.isEmpty());
+        assertEquals(expected, actual);
+        System.out.println("PASS Q21 GROUP BY + HAVING: " + actual.size() + " qualifying sections");
+    }
+
+    @Test
+    void reproducesLostUpdateAndPreventsItWithRowLock() throws Exception {
+        // Isolated experimental tables in the disposable Testcontainers database, not real
+        // registration tables. Counter CHECK alone cannot prevent two stale readers.
+        try (Connection c = openRootConnection(); Statement st = c.createStatement()) {
+            st.execute("CREATE TABLE ci_race_class (id INT PRIMARY KEY, capacity INT NOT NULL, enrolled INT NOT NULL, CHECK(enrolled BETWEEN 0 AND capacity)) ENGINE=InnoDB");
+            st.execute("CREATE TABLE ci_race_registration (student_id INT PRIMARY KEY) ENGINE=InnoDB");
+            st.execute("INSERT INTO ci_race_class VALUES (1,1,0)");
+        }
+        try {
+            // BEFORE: two independent SQL sessions both read 0 before either commits.
+            try (Connection one = openRootConnection(); Connection two = openRootConnection()) {
+                one.setTransactionIsolation(Connection.TRANSACTION_READ_COMMITTED);
+                two.setTransactionIsolation(Connection.TRANSACTION_READ_COMMITTED);
+                one.setAutoCommit(false);
+                two.setAutoCommit(false);
+                int a = raceRead(one, false), b = raceRead(two, false);
+                assertEquals(0, a);
+                assertEquals(0, b);
+                raceWrite(one, 1, a);
+                one.commit();
+                raceWrite(two, 2, b);
+                two.commit();
+            }
+            assertEquals(1, queryInt("SELECT enrolled FROM ci_race_class WHERE id=1"));
+            assertEquals(2, queryInt("SELECT COUNT(*) FROM ci_race_registration"));
+            System.out.println("BEFORE (no lock): capacity=1; counter=1; registrations=2 — LOST UPDATE / overbooking");
+            try (Connection c = openRootConnection(); Statement st = c.createStatement()) {
+                st.executeUpdate("DELETE FROM ci_race_registration");
+                st.executeUpdate("UPDATE ci_race_class SET enrolled=0 WHERE id=1");
+            }
+
+            // AFTER: same model and two sessions, now both must read under a row lock.
+            // Barrier starts them concurrently; first session locks, writes and commits;
+            // second reads the committed counter, observes full capacity and rejects.
+            var start = new java.util.concurrent.CyclicBarrier(2);
+            try (var executor = java.util.concurrent.Executors.newFixedThreadPool(2)) {
+                var first = executor.submit(() -> raceLockedAttempt(1, start));
+                var second = executor.submit(() -> raceLockedAttempt(2, start));
+                int successes = (first.get(20, java.util.concurrent.TimeUnit.SECONDS) ? 1 : 0)
+                        + (second.get(20, java.util.concurrent.TimeUnit.SECONDS) ? 1 : 0);
+                assertEquals(1, successes);
+            }
+            assertEquals(1, queryInt("SELECT enrolled FROM ci_race_class WHERE id=1"));
+            assertEquals(1, queryInt("SELECT COUNT(*) FROM ci_race_registration"));
+            System.out.println("AFTER (SELECT FOR UPDATE + READ COMMITTED): capacity=1; counter=1; registrations=1; rejected=1 — PASS");
+        } finally {
+            try (Connection c = openRootConnection(); Statement st = c.createStatement()) {
+                st.execute("DROP TABLE IF EXISTS ci_race_registration");
+                st.execute("DROP TABLE IF EXISTS ci_race_class");
+            }
+        }
+    }
+
+    private static int raceRead(Connection c, boolean lock) throws SQLException {
+        try (var st = c.createStatement();
+             var rows = st.executeQuery("SELECT enrolled FROM ci_race_class WHERE id=1"
+                     + (lock ? " FOR UPDATE" : ""))) {
+            if (!rows.next()) throw new SQLException("No race fixture");
+            return rows.getInt(1);
+        }
+    }
+
+    private static void raceWrite(Connection c, int student, int oldValue) throws SQLException {
+        try (var insert = c.prepareStatement("INSERT INTO ci_race_registration(student_id) VALUES(?)");
+             var update = c.prepareStatement("UPDATE ci_race_class SET enrolled=? WHERE id=1")) {
+            insert.setInt(1,student);
+            insert.executeUpdate();
+            update.setInt(1,oldValue+1);
+            update.executeUpdate();
+        }
+    }
+
+    private static boolean raceLockedAttempt(int student, java.util.concurrent.CyclicBarrier start) throws Exception {
+        try (Connection c = openRootConnection()) {
+            c.setTransactionIsolation(Connection.TRANSACTION_READ_COMMITTED);
+            try (var st = c.createStatement()) {
+                st.execute("SET SESSION innodb_lock_wait_timeout=10");
+            }
+            c.setAutoCommit(false);
+            try {
+                start.await(10, java.util.concurrent.TimeUnit.SECONDS);
+                int enrolled = raceRead(c, true);
+                if (enrolled >= 1) {
+                    c.rollback();
+                    return false;
+                }
+                raceWrite(c, student, enrolled);
+                c.commit();
+                return true;
+            } catch (Exception failure) {
+                c.rollback();
+                throw failure;
+            }
+        }
+    }
+
+    private static String rootJdbcUrl() {
+        return "jdbc:mysql://" + MYSQL.getHost() + ":" + MYSQL.getMappedPort(3306) + "/" + DATABASE
                 + "?characterEncoding=UTF-8&serverTimezone=Asia/Ho_Chi_Minh&allowMultiQueries=true";
-        return DriverManager.getConnection(url, "root", ROOT_PASSWORD);
+    }
+
+    private static Connection openRootConnection() throws SQLException {
+        return DriverManager.getConnection(rootJdbcUrl(), "root", ROOT_PASSWORD);
     }
 
     private static void createRegistrationFixture(Connection connection) throws SQLException {

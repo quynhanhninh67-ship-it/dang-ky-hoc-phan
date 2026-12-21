@@ -1017,3 +1017,22 @@ WHERE a.hanh_dong = 'SUA_DIEM_SAU_CONG_BO'
   AND sv.ma_sv = @ma_sv
   AND hk.ma_hoc_ky = @ma_hoc_ky
 ORDER BY a.thoi_gian DESC, a.audit_id DESC;
+
+-- =============================================================================
+-- Q21. Các lớp học phần đã đủ sĩ số tối thiểu để tổ chức giảng dạy (UC09, UC21)
+-- (Bổ sung đối chiếu yêu cầu GROUP BY + HAVING tại slide 11 của đề bài)
+-- CÂU HỎI: Lớp học phần nào đã đủ số sinh viên đăng ký còn hiệu lực?
+-- KỸ THUẬT: LEFT JOIN giữ lớp chưa có đăng ký; ON chỉ lấy đăng ký còn hiệu lực.
+-- GROUP BY gom theo lớp; HAVING lọc theo số lượng sau tổng hợp, không dùng WHERE
+-- cho điều kiện COUNT. Đếm dòng đăng ký thật, không dựa vào bộ đếm lưu sẵn.
+-- =============================================================================
+SELECT l.lop_hp_id, l.ma_lop_hp, hp.ten_hp, hk.ma_hoc_ky,
+       l.si_so_toi_thieu, COUNT(d.dang_ky_id) AS so_sinh_vien
+FROM lop_hoc_phan l
+JOIN hoc_phan hp ON hp.hoc_phan_id = l.hoc_phan_id
+JOIN hoc_ky hk ON hk.hoc_ky_id = l.hoc_ky_id
+LEFT JOIN dang_ky d ON d.lop_hp_id = l.lop_hp_id
+                  AND d.trang_thai = 'DA_DANG_KY'
+GROUP BY l.lop_hp_id, l.ma_lop_hp, hp.ten_hp, hk.ma_hoc_ky, l.si_so_toi_thieu
+HAVING COUNT(d.dang_ky_id) >= l.si_so_toi_thieu
+ORDER BY hk.ma_hoc_ky, l.ma_lop_hp;

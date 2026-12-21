@@ -16,6 +16,19 @@
     </properties>
 
     <dependencies>
+        <!-- Flyway quản lý phiên bản lược đồ; MySQL support được tách thành module riêng. -->
+        <dependency>
+            <groupId>org.flywaydb</groupId>
+            <artifactId>flyway-core</artifactId>
+            <version>10.20.1</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.flywaydb</groupId>
+            <artifactId>flyway-mysql</artifactId>
+            <version>10.20.1</version>
+            <scope>test</scope>
+        </dependency>
         <!-- ORM Jakarta Persistence + Hibernate; JSON for the optional local REST API -->
         <dependency>
             <groupId>org.hibernate.orm</groupId>

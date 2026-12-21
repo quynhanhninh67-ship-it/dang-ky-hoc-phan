@@ -46,3 +46,7 @@ dang-ky-hoc-phan/
 ├── CONTRIBUTING.md        # Quy định làm việc trên nhánh, PR & review chéo
 └── README.md              # Tổng quan dự án và hướng dẫn khởi tạo nhanh
 
+
+## Minh chứng bổ sung yêu cầu bắt buộc
+
+[Xem Q21 GROUP BY + HAVING, Flyway migration và kiểm thử lỗi đồng thời trước/sau](docs/quynh-anh/hoan-tat-minh-chung.md). Kiểm thử Flyway sử dụng schema MySQL mới, không áp dụng lên database đang sử dụng.
