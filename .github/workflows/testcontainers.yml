@@ -1,0 +1,31 @@
+name: DT04 MySQL Testcontainers
+
+on: push
+
+permissions:
+  contents: read
+
+jobs:
+  integration-test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Check Docker
+        run: docker info
+
+      - name: Run MySQL integration tests
+        working-directory: app
+        run: mvn -B -Dtest=MysqlIntegrationTest test
+
+      - name: Verify tests were not skipped
+        run: |
+          grep 'tests="21"' app/target/surefire-reports/TEST-*MysqlIntegrationTest.xml
+          grep 'skipped="0"' app/target/surefire-reports/TEST-*MysqlIntegrationTest.xml
