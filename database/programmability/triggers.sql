@@ -435,3 +435,33 @@ SELECT EVENT_OBJECT_TABLE AS bang, ACTION_TIMING AS thoi_diem, EVENT_MANIPULATIO
 FROM information_schema.TRIGGERS
 WHERE TRIGGER_SCHEMA = DATABASE()
 ORDER BY EVENT_OBJECT_TABLE, ACTION_TIMING, EVENT_MANIPULATION;
+
+-- UC02: nhật ký tạo tài khoản, thay đổi phân quyền/trạng thái/reset mật khẩu.
+DROP TRIGGER IF EXISTS trg_tk_ai_staff;
+DROP TRIGGER IF EXISTS trg_tk_au_staff;
+DELIMITER $$
+CREATE TRIGGER trg_tk_ai_staff AFTER INSERT ON tai_khoan
+FOR EACH ROW
+BEGIN
+    IF @ctx_tai_khoan_id IS NOT NULL AND IFNULL(@ctx_nap_du_lieu,0)=0 THEN
+        INSERT INTO audit_logs(tai_khoan_id,hanh_dong,bang_tac_dong,khoa_ban_ghi,du_lieu_moi,ly_do)
+        VALUES(@ctx_tai_khoan_id,'PHAN_QUYEN','tai_khoan',NEW.tai_khoan_id,
+               JSON_OBJECT('vai_tro',NEW.vai_tro,'trang_thai',NEW.trang_thai),'Tạo tài khoản');
+    END IF;
+END$$
+CREATE TRIGGER trg_tk_au_staff AFTER UPDATE ON tai_khoan
+FOR EACH ROW
+BEGIN
+    IF @ctx_tai_khoan_id IS NOT NULL AND IFNULL(@ctx_nap_du_lieu,0)=0 AND
+       (NOT (OLD.vai_tro <=> NEW.vai_tro) OR NOT (OLD.trang_thai <=> NEW.trang_thai)
+        OR NOT (OLD.mat_khau_hash <=> NEW.mat_khau_hash) OR NOT (OLD.sinh_vien_id <=> NEW.sinh_vien_id)
+        OR NOT (OLD.giang_vien_id <=> NEW.giang_vien_id) OR NOT (OLD.ten_dang_nhap <=> NEW.ten_dang_nhap)
+        OR NOT (OLD.ten_hien_thi <=> NEW.ten_hien_thi)) THEN
+        INSERT INTO audit_logs(tai_khoan_id,hanh_dong,bang_tac_dong,khoa_ban_ghi,du_lieu_cu,du_lieu_moi,ly_do)
+        VALUES(@ctx_tai_khoan_id,'PHAN_QUYEN','tai_khoan',NEW.tai_khoan_id,
+               JSON_OBJECT('vai_tro',OLD.vai_tro,'trang_thai',OLD.trang_thai),
+               JSON_OBJECT('vai_tro',NEW.vai_tro,'trang_thai',NEW.trang_thai,'doi_mat_khau',NOT (OLD.mat_khau_hash <=> NEW.mat_khau_hash)),
+               'Cập nhật tài khoản');
+    END IF;
+END$$
+DELIMITER ;

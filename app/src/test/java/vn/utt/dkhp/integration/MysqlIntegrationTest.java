@@ -320,6 +320,114 @@ class MysqlIntegrationTest {
         assertEquals(1, queryInt("SELECT COUNT(*) FROM dang_ky WHERE dang_ky_id = 855 AND trang_thai = 'DA_DANG_KY'"));
     }
 
+    @Test
+    void staffAdminCanReadAccountsWithoutPasswordHashes() throws Exception {
+        var admin = staff("admin");
+        assertEquals(Role.QUAN_TRI, admin.role());
+        var repo = new vn.utt.dkhp.repository.StaffRepository(admin);
+        var accounts = repo.load(vn.utt.dkhp.repository.StaffCatalog.ACCOUNT);
+        assertFalse(accounts.rows().isEmpty());
+        assertFalse(accounts.columns().contains("mat_khau_hash"));
+        assertThrows(SecurityException.class, () ->
+                repo.load(vn.utt.dkhp.repository.StaffCatalog.PROFILE));
+    }
+
+    @Test
+    void educationOfficeCanReadCatalogButNotAccounts() throws Exception {
+        var repo = new vn.utt.dkhp.repository.StaffRepository(staff("phongdaotao"));
+        assertFalse(repo.load(vn.utt.dkhp.repository.StaffCatalog.COURSE).rows().isEmpty());
+        assertThrows(SecurityException.class, () -> repo.load(vn.utt.dkhp.repository.StaffCatalog.ACCOUNT));
+    }
+
+    @Test
+    void lecturerOnlySeesAssignedSections() throws Exception {
+        var lecturer = staff("gv0001");
+        assertEquals(Role.GIANG_VIEN, lecturer.role());
+        var repo = new vn.utt.dkhp.repository.StaffRepository(lecturer);
+        var sections = repo.load(vn.utt.dkhp.repository.StaffCatalog.LECTURER_CLASSES);
+        assertEquals(queryInt("SELECT COUNT(*) FROM lop_hoc_phan WHERE giang_vien_id=" + lecturer.lecturerId()), sections.rows().size());
+        int other = queryInt("SELECT MIN(lop_hp_id) FROM lop_hoc_phan WHERE giang_vien_id <> " + lecturer.lecturerId());
+        assertTrue(repo.roster(other).rows().isEmpty());
+        assertFalse(repo.publish(other).ok());
+    }
+
+    @Test
+    void studentCannotUseStaffPages() throws Exception {
+        var repo = new vn.utt.dkhp.repository.StaffRepository(authenticateStudent());
+        assertThrows(SecurityException.class, () -> repo.load(vn.utt.dkhp.repository.StaffCatalog.COURSE));
+        assertThrows(SecurityException.class, () -> repo.roster(1));
+    }
+
+    @Test
+    void officeCreatesAndDisablesDemoRoom() throws Exception {
+        var repo = new vn.utt.dkhp.repository.StaffRepository(staff("phongdaotao"));
+        var values = new java.util.HashMap<>(java.util.Map.of("ma_phong","TST-ROOM","toa_nha","TST","tang","1",
+                "suc_chua","45","loai_phong","LY_THUYET","is_active","1"));
+        repo.save(vn.utt.dkhp.repository.StaffCatalog.ROOM,null,values,null);
+        int id = queryInt("SELECT phong_id FROM phong_hoc WHERE ma_phong='TST-ROOM'");
+        values.put("is_active","0");
+        repo.save(vn.utt.dkhp.repository.StaffCatalog.ROOM,new Object[]{id},values,null);
+        assertEquals(0,queryInt("SELECT is_active FROM phong_hoc WHERE phong_id="+id));
+    }
+
+    @Test
+    void officeCreatesOpensAndStartsDemoTerm() throws Exception {
+        var repo = new vn.utt.dkhp.repository.StaffRepository(staff("phongdaotao"));
+        repo.save(vn.utt.dkhp.repository.StaffCatalog.TERM,null,java.util.Map.of(
+                "ma_hoc_ky","20971","nam_hoc","2097-2098","so_thu_tu","1","ngay_bat_dau","2097-09-01",
+                "ngay_ket_thuc","2098-01-20","han_huy_dang_ky","2097-10-01 00:00:00",
+                "tin_chi_toi_thieu","10","tin_chi_toi_da","25"),null);
+        int termId = queryInt("SELECT hoc_ky_id FROM hoc_ky WHERE ma_hoc_ky='20971'");
+        assertFalse(repo.phase(termId,"DANG_HOC").ok());
+        assertTrue(repo.phase(termId,"MO_DANG_KY").ok());
+        assertTrue(repo.phase(termId,"DANG_HOC").ok());
+        assertEquals(1,queryInt("SELECT COUNT(*) FROM hoc_ky WHERE hoc_ky_id="+termId+" AND trang_thai='DANG_HOC'"));
+    }
+
+    @Test
+    void adminCreatesAndLocksDemoAccount() throws Exception {
+        var repo = new vn.utt.dkhp.repository.StaffRepository(staff("admin"));
+        var values = new java.util.HashMap<>(java.util.Map.of("ten_dang_nhap","dt04-test-admin",
+                "vai_tro","QUAN_TRI","ten_hien_thi","Tài khoản kiểm thử","sinh_vien_id","",
+                "giang_vien_id","","trang_thai","HOAT_DONG"));
+        String secret = "Demo-test-942!";
+        repo.save(vn.utt.dkhp.repository.StaffCatalog.ACCOUNT,null,values,secret.toCharArray());
+        var auth = new AuthenticationService(new JdbcAccountRepository());
+        var account = auth.authenticate("dt04-test-admin",secret);
+        assertEquals(Role.QUAN_TRI,account.role());
+        values.put("trang_thai","KHOA");
+        repo.save(vn.utt.dkhp.repository.StaffCatalog.ACCOUNT,new Object[]{account.accountId()},values,null);
+        assertThrows(AuthenticationException.class,()->auth.authenticate("dt04-test-admin",secret));
+        assertTrue(queryInt("SELECT COUNT(*) FROM audit_logs WHERE hanh_dong='PHAN_QUYEN' AND khoa_ban_ghi='"+account.accountId()+"'") >= 2);
+    }
+
+    @Test
+    void lecturerEntersPublishesAndOfficeAdjustsDemoGrade() throws Exception {
+        // Isolated fixtures in a separate term, not the student/term checked by existing tests.
+        try(Connection c=openRootConnection(); Statement st=c.createStatement()) {
+            st.executeUpdate("INSERT INTO hoc_ky(ma_hoc_ky,nam_hoc,so_thu_tu,ngay_bat_dau,ngay_ket_thuc,han_huy_dang_ky,trang_thai) VALUES('20972','2097-2098',2,'2098-02-01','2098-06-30','2098-02-10 00:00:00','DANG_HOC')");
+            st.executeUpdate("INSERT INTO dot_dang_ky(hoc_ky_id,ten_dot,bat_dau,ket_thuc) SELECT hoc_ky_id,'TEST-GRADE','2098-01-01 00:00:00','2098-01-10 00:00:00' FROM hoc_ky WHERE ma_hoc_ky='20972'");
+            st.executeUpdate("INSERT INTO lop_hoc_phan(ma_lop_hp,hoc_phan_id,hoc_ky_id,nhom,giang_vien_id,trang_thai) SELECT 'TEST-GRADE-20972',(SELECT MIN(hoc_phan_id) FROM hoc_phan),hoc_ky_id,1,1,'DANG_HOC' FROM hoc_ky WHERE ma_hoc_ky='20972'");
+            st.executeUpdate("INSERT INTO dang_ky(sinh_vien_id,lop_hp_id,dot_id) SELECT (SELECT MAX(sinh_vien_id) FROM sinh_vien),l.lop_hp_id,d.dot_id FROM lop_hoc_phan l JOIN dot_dang_ky d ON d.hoc_ky_id=l.hoc_ky_id WHERE l.ma_lop_hp='TEST-GRADE-20972'");
+        }
+        long section = queryInt("SELECT lop_hp_id FROM lop_hoc_phan WHERE ma_lop_hp='TEST-GRADE-20972'");
+        long registration = queryInt("SELECT dang_ky_id FROM dang_ky WHERE lop_hp_id="+section);
+        var lecturer = new vn.utt.dkhp.repository.StaffRepository(staff("gv0001"));
+        var qt = new java.math.BigDecimal("8.00");
+        var thi = new java.math.BigDecimal("7.50");
+        lecturer.enterGrade(registration,qt,thi,1,"Kiểm thử");
+        assertTrue(lecturer.publish(section).ok());
+        assertThrows(SecurityException.class,()->lecturer.enterGrade(registration,qt,thi,1,"Không được sửa"));
+        var office = new vn.utt.dkhp.repository.StaffRepository(staff("phongdaotao"));
+        assertTrue(office.adjust(registration,new java.math.BigDecimal("8.50"),thi,"Kiểm thử phúc khảo").ok());
+        assertEquals(1,queryInt("SELECT COUNT(*) FROM ket_qua_hoc_tap WHERE dang_ky_id="+registration+" AND diem_qua_trinh=8.50"));
+        assertTrue(office.closeTerm(queryInt("SELECT hoc_ky_id FROM hoc_ky WHERE ma_hoc_ky='20972'")).ok());
+    }
+
+    private static UserSession staff(String username) throws Exception {
+        return new AuthenticationService(new JdbcAccountRepository()).authenticate(username, "123456");
+    }
+
     private static void assertRegistrationRejected(UserSession student, int sectionId, UUID key,
                                                     String expectedCode) throws SQLException {
         int before = countActiveRegistrations(sectionId);

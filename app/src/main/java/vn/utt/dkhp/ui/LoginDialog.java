@@ -6,111 +6,115 @@ import vn.utt.dkhp.repository.JdbcAccountRepository;
 import vn.utt.dkhp.service.AuthenticationException;
 import vn.utt.dkhp.service.AuthenticationService;
 
-import javax.swing.BorderFactory;
-import javax.swing.JButton;
-import javax.swing.JDialog;
-import javax.swing.JLabel;
-import javax.swing.JOptionPane;
-import javax.swing.JPanel;
-import javax.swing.JPasswordField;
-import javax.swing.JTextField;
-import javax.swing.SwingWorker;
-import java.awt.BorderLayout;
-import java.awt.Dimension;
-import java.awt.GridBagConstraints;
-import java.awt.GridBagLayout;
-import java.awt.Insets;
-import java.sql.SQLException;
+import javax.swing.*;
+import javax.swing.border.EmptyBorder;
+import java.awt.*;
+import java.util.Arrays;
+import java.util.concurrent.ExecutionException;
 
-public final class LoginDialog extends JDialog {
-    private final JTextField usernameField = new JTextField(22);
-    private final JPasswordField passwordField = new JPasswordField(22);
-    private final JButton loginButton = new JButton("Đăng nhập");
+public final class LoginDialog extends JFrame {
+    private final JTextField username = new JTextField(20);
+    private final JPasswordField password = new JPasswordField(20);
+    private final JButton login = UiStyle.button("Đăng nhập", UiStyle.BLUE, Color.WHITE);
+    private final JLabel status = UiStyle.label("Nhập tài khoản của bạn.", 13, false, UiStyle.MUTED);
 
-    public LoginDialog() {
-        super((java.awt.Frame) null, "Đăng ký học phần", true);
-        setDefaultCloseOperation(DISPOSE_ON_CLOSE);
-        setLayout(new BorderLayout(12, 12));
+    public static void showLogin() { new LoginDialog().setVisible(true); }
 
-        JLabel title = new JLabel("HỆ THỐNG ĐĂNG KÝ HỌC PHẦN");
-        title.setBorder(BorderFactory.createEmptyBorder(18, 18, 4, 18));
-        add(title, BorderLayout.NORTH);
+    private LoginDialog() {
+        super("DT04 - Đăng nhập");
+        setDefaultCloseOperation(EXIT_ON_CLOSE);
+        setResizable(false);
+        JPanel root = new JPanel(new BorderLayout());
+        root.setBackground(Color.WHITE);
+        JPanel brand = new JPanel();
+        brand.setLayout(new BoxLayout(brand, BoxLayout.Y_AXIS));
+        brand.setBackground(UiStyle.NAVY);
+        brand.setBorder(new EmptyBorder(35, 30, 35, 30));
+        brand.setPreferredSize(new Dimension(280, 420));
+        JLabel project = UiStyle.label("DT04", 42, true, Color.WHITE);
+        brand.add(project);
+        brand.add(Box.createVerticalStrut(22));
+        brand.add(UiStyle.label("ĐĂNG KÝ", 23, true, Color.WHITE));
+        brand.add(UiStyle.label("HỌC PHẦN", 23, true, Color.WHITE));
+        brand.add(Box.createVerticalStrut(14));
+        brand.add(UiStyle.label("Hệ thống quản lý học vụ", 14, false, new Color(186, 211, 235)));
+        brand.add(Box.createVerticalGlue());
+        brand.add(UiStyle.label("Đồ án cơ sở dữ liệu · UTT", 13, false, new Color(186, 211, 235)));
+        root.add(brand, BorderLayout.WEST);
 
-        JPanel fields = new JPanel(new GridBagLayout());
-        fields.setBorder(BorderFactory.createEmptyBorder(4, 18, 4, 18));
-        GridBagConstraints constraints = new GridBagConstraints();
-        constraints.insets = new Insets(6, 4, 6, 4);
-        constraints.anchor = GridBagConstraints.LINE_START;
-        constraints.gridx = 0;
-        constraints.gridy = 0;
-        fields.add(new JLabel("Tên đăng nhập"), constraints);
-        constraints.gridx = 1;
-        fields.add(usernameField, constraints);
-        constraints.gridx = 0;
-        constraints.gridy++;
-        fields.add(new JLabel("Mật khẩu"), constraints);
-        constraints.gridx = 1;
-        fields.add(passwordField, constraints);
-        add(fields, BorderLayout.CENTER);
-
-        JPanel actions = new JPanel();
-        actions.setBorder(BorderFactory.createEmptyBorder(0, 18, 18, 18));
-        actions.add(loginButton);
-        add(actions, BorderLayout.SOUTH);
-
-        loginButton.addActionListener(event -> authenticate());
-        passwordField.addActionListener(event -> authenticate());
-        getRootPane().setDefaultButton(loginButton);
-        pack();
-        setMinimumSize(new Dimension(380, getHeight()));
+        JPanel form = UiStyle.whitePanel(new GridBagLayout());
+        form.setBorder(new EmptyBorder(24, 32, 24, 32));
+        GridBagConstraints c = new GridBagConstraints();
+        c.gridx = 0; c.weightx = 1; c.fill = GridBagConstraints.HORIZONTAL;
+        c.anchor = GridBagConstraints.WEST;
+        c.insets = new Insets(5, 0, 5, 0);
+        c.gridy = 0; form.add(UiStyle.label("Đăng nhập", 26, true, UiStyle.TEXT), c);
+        c.gridy++; form.add(UiStyle.label("Tên đăng nhập", 14, true, UiStyle.TEXT), c);
+        UiStyle.styleField(username);
+        c.gridy++; form.add(username, c);
+        c.gridy++; form.add(UiStyle.label("Mật khẩu", 14, true, UiStyle.TEXT), c);
+        UiStyle.styleField(password);
+        c.gridy++; form.add(password, c);
+        char echo = password.getEchoChar();
+        JCheckBox reveal = new JCheckBox("Hiện mật khẩu");
+        reveal.setOpaque(false);
+        reveal.addActionListener(e -> password.setEchoChar(reveal.isSelected() ? (char) 0 : echo));
+        c.gridy++; form.add(reveal, c);
+        c.gridy++; c.insets = new Insets(12, 0, 6, 0); form.add(login, c);
+        c.gridy++; c.insets = new Insets(4, 0, 4, 0); form.add(status, c);
+        root.add(form, BorderLayout.CENTER);
+        setContentPane(root);
+        getRootPane().setDefaultButton(login);
+        login.addActionListener(e -> authenticate());
+        setSize(760, 440);
         setLocationRelativeTo(null);
     }
 
     private void authenticate() {
-        String username = usernameField.getText();
-        char[] password = passwordField.getPassword();
-        if (username.isBlank() || password.length == 0) {
-            JOptionPane.showMessageDialog(this, "Nhập tên đăng nhập và mật khẩu.",
-                    "Thiếu thông tin", JOptionPane.WARNING_MESSAGE);
+        String name = username.getText().trim();
+        char[] secret = password.getPassword();
+        if (name.isEmpty() || secret.length == 0) {
+            Arrays.fill(secret, '\0');
+            message("Vui lòng điền tên đăng nhập và mật khẩu.", true);
             return;
         }
-
-        loginButton.setEnabled(false);
+        login.setEnabled(false); username.setEnabled(false); password.setEnabled(false);
+        message("Đang xác thực với MySQL…", false);
         new SwingWorker<UserSession, Void>() {
-            @Override
-            protected UserSession doInBackground() throws SQLException, AuthenticationException {
-                return new AuthenticationService(new JdbcAccountRepository())
-                        .authenticate(username, new String(password));
-            }
-
-            @Override
-            protected void done() {
-                loginButton.setEnabled(true);
-                java.util.Arrays.fill(password, '\0');
+            @Override protected UserSession doInBackground() throws Exception {
                 try {
-                    UserSession session = get();
-                    if (session.role() != Role.SINH_VIEN) {
-                        JOptionPane.showMessageDialog(LoginDialog.this,
-                                "Giao diện hiện chỉ triển khai luồng dành cho sinh viên. "
-                                        + "Màn hình nghiệp vụ cho cán bộ chưa có trong ứng dụng.",
-                                "Chức năng chưa khả dụng", JOptionPane.INFORMATION_MESSAGE);
+                    return new AuthenticationService(new JdbcAccountRepository())
+                            .authenticate(name, new String(secret));
+                } finally { Arrays.fill(secret, '\0'); }
+            }
+            @Override protected void done() {
+                login.setEnabled(true); username.setEnabled(true); password.setEnabled(true);
+                password.setText("");
+                try {
+                    UserSession user = get();
+                    if ((user.role() == Role.SINH_VIEN && user.studentId() == null)
+                            || (user.role() == Role.GIANG_VIEN && user.lecturerId() == null)) {
+                        message("Tài khoản chưa được liên kết hồ sơ.", true);
                         return;
                     }
+                    JFrame next = user.role() == Role.SINH_VIEN
+                            ? new CourseRegistrationFrame(user) : new StaffFrame(user);
                     dispose();
-                    new CourseRegistrationFrame(session).setVisible(true);
-                } catch (java.util.concurrent.ExecutionException exception) {
-                    Throwable cause = exception.getCause();
-                    String message = cause instanceof AuthenticationException
-                            ? cause.getMessage()
-                            : "Không thể đăng nhập: " + cause.getMessage();
-                    JOptionPane.showMessageDialog(LoginDialog.this, message,
-                            "Đăng nhập thất bại", JOptionPane.ERROR_MESSAGE);
-                } catch (InterruptedException exception) {
-                    Thread.currentThread().interrupt();
-                    JOptionPane.showMessageDialog(LoginDialog.this, "Tác vụ đăng nhập bị gián đoạn.",
-                            "Đăng nhập thất bại", JOptionPane.ERROR_MESSAGE);
+                    next.setVisible(true);
+                } catch (InterruptedException ex) {
+                    Thread.currentThread().interrupt(); message("Đăng nhập bị gián đoạn.", true);
+                } catch (ExecutionException ex) {
+                    Throwable cause = ex.getCause();
+                    message(cause instanceof AuthenticationException
+                            ? "Tên đăng nhập hoặc mật khẩu không đúng."
+                            : "Không thể đăng nhập. Kiểm tra MySQL và .env.", true);
                 }
             }
         }.execute();
+    }
+
+    private void message(String text, boolean error) {
+        status.setText(text);
+        status.setForeground(error ? UiStyle.DANGER : UiStyle.MUTED);
     }
 }
