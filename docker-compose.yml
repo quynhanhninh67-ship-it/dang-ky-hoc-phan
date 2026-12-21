@@ -1,20 +1,46 @@
 services:
   mysql:
-    image: mysql:8.0
+    image: mysql:8.0.36
     container_name: dk_hoc_phan_mysql
     restart: unless-stopped
     environment:
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-change_me_root_password}
-      MYSQL_DATABASE: ${DB_NAME:-dang_ky_hoc_phan}
-      MYSQL_USER: ${DB_APP_USER:-app_rw}
+      MYSQL_DATABASE: dang_ky_hoc_phan
+      MYSQL_USER: app_rw
       MYSQL_PASSWORD: ${DB_APP_PASSWORD:-change_me_app_password}
     ports:
-      - "${DB_PORT:-3306}:3306"
+      - "127.0.0.1:${DB_PORT:-3306}:3306"
     command:
       - --character-set-server=utf8mb4
       - --collation-server=utf8mb4_unicode_ci
     volumes:
       - mysql_data:/var/lib/mysql
+      - ./database:/dt04/database:ro
+      - ./database/deployment/01-init.sh:/docker-entrypoint-initdb.d/01-init.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "MYSQL_PWD=\"$$MYSQL_PASSWORD\" mysql -h 127.0.0.1 -uapp_rw -N -e 'SELECT COUNT(*) FROM dang_ky_hoc_phan.hoc_ky' >/dev/null"]
+      interval: 5s
+      timeout: 5s
+      retries: 60
+      start_period: 20s
+
+  app:
+    build:
+      context: app
+      dockerfile: Dockerfile
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      DB_HOST: mysql
+      DB_PORT: "3306"
+      DB_NAME: dang_ky_hoc_phan
+      DB_APP_USER: app_rw
+      DB_APP_PASSWORD: ${DB_APP_PASSWORD:-change_me_app_password}
+      API_HOST: "0.0.0.0"
+      API_PORT: "8080"
+    ports:
+      - "127.0.0.1:${API_PORT:-8080}:8080"
 
 volumes:
   mysql_data:

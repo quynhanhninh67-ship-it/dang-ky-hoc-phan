@@ -43,3 +43,15 @@ var result = service.register(userSession, userSession.studentId(), sectionId, r
 ## Kiểm thử tích hợp
 
 `mvn test` chạy unit tests hiện có và `MysqlIntegrationTest`. Testcontainers tự dựng MySQL 8.0, nạp migration, seed demo, routines, views, triggers, indexes và grants trước khi kiểm tra đăng nhập, tra cứu, thời khóa biểu, quyền xem dữ liệu, đăng ký, idempotency và hủy lặp. Cần Docker đang chạy; integration test tự bỏ qua nếu Docker không khả dụng. Bộ kịch bản T01–T20 và luồng demo thủ công ở `docs/ta-duc-anh/README.md`.
+
+
+## API Java / Hibernate (bổ sung yêu cầu ORM & OpenAPI)
+
+Giao diện Swing và main class mặc định vẫn giữ nguyên. Muốn chạy API local cùng MySQL đã khởi tạo:
+
+```sh
+mvn -B compile exec:java -Dexec.mainClass=vn.utt.dkhp.api.ApiServer
+```
+
+OpenAPI: `http://127.0.0.1:8080/openapi.json`. Dùng tài khoản SINH_VIEN demo, không công khai API trên Internet. Chi tiết và hướng dẫn Compose mới: [Bổ sung yêu cầu bắt buộc](../docs/quynh-anh/bo-sung-yeu-cau-bat-buoc.md).
+

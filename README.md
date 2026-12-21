@@ -29,6 +29,10 @@ mvn exec:java
 
 `app/pom.xml` có thể mở trực tiếp bằng NetBeans dưới dạng Maven project. Bộ kiểm thử Testcontainers cần Docker đang chạy. Tài khoản demo và hướng dẫn diễn tập T01–T20: [`docs/ta-duc-anh/README.md`](docs/ta-duc-anh/README.md).
 
+## API ORM, OpenAPI và triển khai tự động (slide 12)
+
+Phần bổ sung dùng Java/Hibernate trên chính CSDL MySQL hiện có (Swing giữ nguyên). Để dựng **môi trường mới có Docker**, chạy `docker compose up --build -d` để tự chạy migration, seed, routine và API. Tài liệu OpenAPI: `app/src/main/resources/openapi.json`, hoặc `http://127.0.0.1:8080/openapi.json` khi API chạy. Không chạy migration/seed phá hủy dữ liệu cũ sau khi Compose đã tự khởi tạo. Xem [hướng dẫn chức năng ORM/API, triển khai và phục hồi](docs/quynh-anh/bo-sung-yeu-cau-bat-buoc.md).
+
 ## Cấu trúc thư mục
 ```text
 dang-ky-hoc-phan/
@@ -38,6 +42,7 @@ dang-ky-hoc-phan/
 ├── tests/
 │   └── testcontainers/      # Điểm mở rộng cho kiểm thử ngoài module Java
 ├── .env.example           # Mẫu biến môi trường kết nối CSDL (không chứa bí mật thật)
-├── docker-compose.yml     # Dựng dịch vụ MySQL cục bộ
+├── docker-compose.yml     # Dựng MySQL và Java API
 ├── CONTRIBUTING.md        # Quy định làm việc trên nhánh, PR & review chéo
 └── README.md              # Tổng quan dự án và hướng dẫn khởi tạo nhanh
+

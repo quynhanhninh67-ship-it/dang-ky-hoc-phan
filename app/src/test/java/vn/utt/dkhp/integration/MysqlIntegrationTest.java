@@ -426,6 +426,84 @@ st.executeUpdate("INSERT INTO dang_ky(sinh_vien_id,lop_hp_id,dot_id) VALUES (" +
         assertTrue(office.closeTerm(queryInt("SELECT hoc_ky_id FROM hoc_ky WHERE ma_hoc_ky='20972'")).ok());
     }
 
+    @Test
+    void ormReadsSixOperationsAndApiRestrictsAccounts() throws Exception {
+        String studentAuth = basic("2401010001");
+        try (var api = new vn.utt.dkhp.api.ApiServer("127.0.0.1", 0)) {
+            var terms = apiRequest(api.port(), "/api/terms", studentAuth, null);
+            assertEquals(200, terms.statusCode(), terms.body());
+            var mapper = new com.fasterxml.jackson.databind.ObjectMapper();
+            assertTrue(mapper.readTree(terms.body()).size() >= 8);
+            for (String path : List.of("/api/sections?term=20262", "/api/registrations?term=20252",
+                    "/api/timetable?term=20261", "/api/grades?term=20252", "/api/gpa")) {
+                var response = apiRequest(api.port(), path, studentAuth, null);
+                assertEquals(200, response.statusCode(), path + ": " + response.body());
+                assertTrue(mapper.readTree(response.body()).isArray(), path);
+                assertFalse(mapper.readTree(response.body()).isEmpty(), path);
+            }
+            assertEquals(401, apiRequest(api.port(), "/api/grades?term=20252", null, null).statusCode());
+            assertEquals(403, apiRequest(api.port(), "/api/grades?term=20252", basic("gv0001"), null).statusCode());
+            assertEquals(400, apiRequest(api.port(), "/api/grades?term=bad", studentAuth, null).statusCode());
+            var spec = apiRequest(api.port(), "/openapi.json", null, null);
+            assertEquals(200, spec.statusCode());
+            assertTrue(mapper.readTree(spec.body()).get("paths").has("/api/register"));
+        }
+    }
+
+    @Test
+    void ormProceduresRegisterAndDropThroughHttp() throws Exception {
+        // Separate test fixture so existing 29 tests retain their original data.
+        try (var connection = openRootConnection(); var st = connection.createStatement()) {
+            assertEquals(1, st.executeUpdate("""
+                    INSERT INTO lop_hoc_phan
+                        (ma_lop_hp,hoc_phan_id,hoc_ky_id,nhom,si_so_toi_da,si_so_toi_thieu,trang_thai)
+                    SELECT 'IT3108-20262-ORM',hp.hoc_phan_id,hk.hoc_ky_id,94,40,1,'MO_DANG_KY'
+                    FROM hoc_phan hp CROSS JOIN hoc_ky hk
+                    WHERE hp.ma_hp='IT3108' AND hk.ma_hoc_ky='20262'
+                    """));
+        }
+        int section = findSectionId("IT3108-20262-ORM");
+        var mapper = new com.fasterxml.jackson.databind.ObjectMapper();
+        String auth = basic("2401010001");
+        String request = mapper.writeValueAsString(java.util.Map.of(
+                "sectionId",section,"requestId","76543210-1234-4234-8234-765432109876"));
+        try (var api = new vn.utt.dkhp.api.ApiServer("127.0.0.1",0)) {
+            var response = apiRequest(api.port(),"/api/register",auth,request);
+            assertEquals(200,response.statusCode(),response.body());
+            var body = mapper.readTree(response.body());
+            assertEquals("THANH_CONG",body.get("code").asText());
+            long id = body.get("registrationId").asLong();
+            assertTrue(id > 0);
+            assertEquals(1,countActiveRegistrations(section));
+            var duplicate=apiRequest(api.port(),"/api/register",auth,request);
+            assertEquals(200,duplicate.statusCode(),duplicate.body());
+            assertEquals("DA_XU_LY",mapper.readTree(duplicate.body()).get("code").asText());
+            String drop=mapper.writeValueAsString(java.util.Map.of("registrationId",id,"reason","Kiểm thử ORM"));
+            assertEquals(403,apiRequest(api.port(),"/api/drop",basic("2401010002"),drop).statusCode());
+            var cancelled=apiRequest(api.port(),"/api/drop",auth,drop);
+            assertEquals(200,cancelled.statusCode(),cancelled.body());
+            assertEquals("THANH_CONG",mapper.readTree(cancelled.body()).get("code").asText());
+            assertEquals(0,countActiveRegistrations(section));
+        }
+    }
+
+    private static String basic(String username) {
+        return "Basic " + java.util.Base64.getEncoder().encodeToString(
+                (username+":123456").getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    }
+
+    private static java.net.http.HttpResponse<String> apiRequest(int port,String path,String auth,String body)
+            throws Exception {
+        var builder=java.net.http.HttpRequest.newBuilder(java.net.URI.create("http://127.0.0.1:"+port+path))
+                .timeout(java.time.Duration.ofSeconds(30));
+        if(auth!=null) builder.header("Authorization",auth);
+        if(body!=null) builder.header("Content-Type","application/json")
+                .POST(java.net.http.HttpRequest.BodyPublishers.ofString(body));
+        else builder.GET();
+        return java.net.http.HttpClient.newHttpClient().send(builder.build(),
+                java.net.http.HttpResponse.BodyHandlers.ofString());
+    }
+
     private static UserSession staff(String username) throws Exception {
         return new AuthenticationService(new JdbcAccountRepository()).authenticate(username, "123456");
     }
@@ -578,3 +656,4 @@ st.executeUpdate("INSERT INTO dang_ky(sinh_vien_id,lop_hp_id,dot_id) VALUES (" +
         }
     }
 }
+

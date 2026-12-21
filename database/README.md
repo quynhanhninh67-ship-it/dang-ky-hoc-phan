@@ -2,10 +2,17 @@ Thư mục chứa script SQL, stored procedure, function, trigger, view, phân q
 
 Các truy vấn Backend Java Q05, Q08, Q12, Q13 được bổ sung trong `database/queries.sql`.
 
-## Thứ tự chạy đầy đủ (môi trường mới)
+## Dựng mới tự động với Docker Compose
 
 ```bash
-docker compose up -d
+docker compose up --build -d
+```
+
+Compose mới tự khởi tạo migration, seed demo và toàn bộ programmability/index/roles khi volume trống; khởi động API Java/Hibernate sau khi DB sẵn sàng. **Không chạy lại thủ công migration/seed nếu DB đang dùng hoặc đã được Compose khởi tạo.** Xem `docs/quynh-anh/bo-sung-yeu-cau-bat-buoc.md`.
+
+## Thứ tự chạy thủ công (chỉ MySQL 8 cài sẵn, CSDL mới hoặc DB thử riêng)
+
+```bash
 mysql -u root -p --default-character-set=utf8mb4 < database/migrations/01_create_tables_mysql.sql                  # 20 bảng
 mysql -u root -p --default-character-set=utf8mb4 dang_ky_hoc_phan < database/seed/02_seed_demo.sql                   # hoặc 03 / 04
 for f in functions views triggers procedures; do
@@ -19,7 +26,7 @@ mysql -u root -p --default-character-set=utf8mb4 dang_ky_hoc_phan -t < database/
 | Thư mục | Người phụ trách | Nội dung |
 |---|---|---|
 | `migrations/`, `seed/`, `queries.sql` (Q01, Q02, Q06, Q20) | Nguyễn Hoàng Anh | Lược đồ 20 bảng, dữ liệu mẫu |
-| `programmability/` | Lê Duy Anh | 4 function, 5 stored procedure, 23 trigger, 7 view + bộ kiểm thử 49 ca (xem `programmability/README.md`) |
+| `programmability/` | Lê Duy Anh | 4 function, 6 stored procedure, 25 trigger, 7 view + bộ kiểm thử 49 ca (xem `programmability/README.md`) |
 | `security/` | Lê Duy Anh | Vai trò & phân quyền `db_migrator`, `app_rw`, `reporting_ro`, `db_backup` + kiểm thử 28 ca |
 | `performance/` | Lê Duy Anh | Chỉ mục, EXPLAIN / EXPLAIN ANALYZE trước – sau, test 50 SV tranh 1 chỗ (`explain_benchmark.md`) |
 | `backup/` | Lê Duy Anh | Sao lưu / phục hồi mysqldump, kiểm chứng khớp 100% (`backup/README.md`) |
@@ -46,7 +53,7 @@ MySQL **8.0.16 trở lên** (`docker-compose.yml` của nhóm dùng `mysql:8.0`)
 ### Chạy nhanh
 
 ```bash
-docker compose up -d        # hoặc dùng MySQL 8 cài sẵn
+# Mở MySQL 8 cài sẵn. Chỉ chạy trên DB mới hoặc DB kiểm thử riêng.
 
 # 1. Tạo 20 bảng (chạy lại nhiều lần được, tự DROP bảng cũ)
 mysql -u root -p --default-character-set=utf8mb4 < database/migrations/01_create_tables_mysql.sql
@@ -117,3 +124,4 @@ python gen_migration.py        # migration từ schema.py
 python gen_seed.py all         # hoặc: demo | 10k | 100k
 python gen_docs.py             # ERD + từ điển dữ liệu (cần Graphviz, openpyxl, pypdf)
 ```
+
