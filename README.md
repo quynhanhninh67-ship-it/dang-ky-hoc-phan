@@ -17,13 +17,26 @@
 - **Ứng dụng & giao diện:** Java / JDBC / DAO / Service và giao diện desktop Java Swing trên NetBeans.
 - **Kiểm thử & triển khai:** Kiểm thử tích hợp/tự động với MySQL, `docker-compose.yml` và `.env.example`.
 
+## Chạy giao diện Java
+
+Sau khi khởi tạo MySQL, seed và routines theo `database/README.md`, tạo `.env` từ `.env.example` rồi chạy:
+
+```shell
+cd app
+mvn test
+mvn exec:java
+```
+
+`app/pom.xml` có thể mở trực tiếp bằng NetBeans dưới dạng Maven project. Bộ kiểm thử Testcontainers cần Docker đang chạy. Tài khoản demo và hướng dẫn diễn tập T01–T20: [`docs/ta-duc-anh/README.md`](docs/ta-duc-anh/README.md).
+
 ## Cấu trúc thư mục
 ```text
 dang-ky-hoc-phan/
-├── app/                   # Mã nguồn Java (tầng nghiệp vụ/DAO/JDBC & Swing)
+├── app/                   # Java backend, Swing UI và kiểm thử Maven/Testcontainers
 ├── database/              # Migration, SQL, thủ tục, hàm, trigger, view, seed, backup
-├── docs/                  # Đặc tả nghiệp vụ, tài liệu thiết kế & kiểm thử
-├── tests/                 # Kịch bản & mã kiểm thử hệ thống/CSDL
+├── docs/                  # Đặc tả, ERD, từ điển dữ liệu, báo cáo, slide, kiểm thử
+├── tests/
+│   └── testcontainers/      # Điểm mở rộng cho kiểm thử ngoài module Java
 ├── .env.example           # Mẫu biến môi trường kết nối CSDL (không chứa bí mật thật)
 ├── docker-compose.yml     # Dựng dịch vụ MySQL cục bộ
 ├── CONTRIBUTING.md        # Quy định làm việc trên nhánh, PR & review chéo

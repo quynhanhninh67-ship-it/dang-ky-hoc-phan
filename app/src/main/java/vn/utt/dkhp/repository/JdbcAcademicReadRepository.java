@@ -3,6 +3,7 @@ package vn.utt.dkhp.repository;
 import vn.utt.dkhp.config.Database;
 import vn.utt.dkhp.model.OpenCourseSection;
 import vn.utt.dkhp.model.RegistrationRecord;
+import vn.utt.dkhp.model.TimetableEntry;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -72,6 +73,14 @@ public final class JdbcAcademicReadRepository implements AcademicReadRepository 
             WHERE d.sinh_vien_id = ?
             """;
 
+    private static final String FIND_TIMETABLE = """
+            SELECT thu, ten_thu, tiet_bat_dau, tiet_ket_thuc, tuan_bat_dau, tuan_ket_thuc,
+                   ma_hp, ten_hp, so_tin_chi, ma_lop_hp, ma_phong, loai_phong, giang_vien
+            FROM v_thoi_khoa_bieu
+            WHERE sinh_vien_id = ? AND ma_hoc_ky = ?
+            ORDER BY thu, tiet_bat_dau, ma_hp
+            """;
+
     @Override
     public List<OpenCourseSection> findOpenSections(int studentId, String semesterCode, String keyword)
             throws SQLException {
@@ -137,6 +146,35 @@ public final class JdbcAcademicReadRepository implements AcademicReadRepository 
                             result.getBigDecimal("diem_tong_ket")));
                 }
                 return List.copyOf(history);
+            }
+        }
+    }
+
+    @Override
+    public List<TimetableEntry> findTimetable(int studentId, String semesterCode) throws SQLException {
+        try (Connection connection = Database.getConnection();
+             PreparedStatement statement = connection.prepareStatement(FIND_TIMETABLE)) {
+            statement.setInt(1, studentId);
+            statement.setString(2, semesterCode);
+            try (ResultSet result = statement.executeQuery()) {
+                List<TimetableEntry> timetable = new ArrayList<>();
+                while (result.next()) {
+                    timetable.add(new TimetableEntry(
+                            result.getInt("thu"),
+                            result.getString("ten_thu"),
+                            result.getInt("tiet_bat_dau"),
+                            result.getInt("tiet_ket_thuc"),
+                            result.getInt("tuan_bat_dau"),
+                            result.getInt("tuan_ket_thuc"),
+                            result.getString("ma_hp"),
+                            result.getString("ten_hp"),
+                            result.getInt("so_tin_chi"),
+                            result.getString("ma_lop_hp"),
+                            result.getString("ma_phong"),
+                            result.getString("loai_phong"),
+                            result.getString("giang_vien")));
+                }
+                return List.copyOf(timetable);
             }
         }
     }

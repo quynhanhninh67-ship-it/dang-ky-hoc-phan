@@ -1,5 +1,5 @@
 -- =============================================================================
--- database/programmability/procedures.sql — 5 Stored Procedure của CSDL dang_ky_hoc_phan
+-- database/programmability/procedures.sql — 6 Stored Procedure của CSDL dang_ky_hoc_phan
 -- Người thực hiện : Lê Duy Anh (DBA) · Đề tài DT04 · MySQL 8.0.16+
 -- Chạy SAU functions.sql và triggers.sql.
 --
@@ -7,6 +7,7 @@
 --   sp_drop_course      UC13  Hủy đăng ký (BR11) – hủy lặp không giảm sĩ số thêm
 --   sp_publish_grades   UC17  Giảng viên công bố điểm lớp mình (BR13, BR14)
 --   sp_adjust_grade     UC19  Phòng đào tạo sửa điểm sau công bố, bắt buộc lý do, ghi audit_logs (BR14)
+--   sp_set_term_phase   UC06  Chuyển giai đoạn học kỳ
 --   sp_close_term       UC20  Chốt học kỳ & trả bảng tổng hợp GPA (BR15)
 --
 -- Quy ước kết quả: mọi thủ tục trả 2 tham số OUT
@@ -583,6 +584,58 @@ proc: BEGIN
      ORDER BY lhc.ma_lop, gpa_tich_luy DESC, sv.ma_sv;
 END$$
 
+DELIMITER ;
+
+
+-- UC06: chuyển giai đoạn học kỳ. Chỉ phòng đào tạo được phép.
+DROP PROCEDURE IF EXISTS sp_set_term_phase;
+DELIMITER $$
+CREATE PROCEDURE sp_set_term_phase(
+    IN p_hoc_ky_id INT UNSIGNED,
+    IN p_trang_thai VARCHAR(12),
+    IN p_tai_khoan_id INT UNSIGNED,
+    OUT p_ket_qua VARCHAR(40),
+    OUT p_thong_bao VARCHAR(255))
+SQL SECURITY DEFINER
+proc: BEGIN
+    DECLARE v_role VARCHAR(15) DEFAULT NULL;
+    DECLARE v_state VARCHAR(12) DEFAULT NULL;
+    DECLARE EXIT HANDLER FOR SQLEXCEPTION
+    BEGIN
+        ROLLBACK;
+        RESIGNAL;
+    END;
+    START TRANSACTION;
+    SELECT vai_tro INTO v_role FROM tai_khoan
+      WHERE tai_khoan_id=p_tai_khoan_id AND trang_thai='HOAT_DONG';
+    IF v_role IS NULL OR v_role<>'PHONG_DAO_TAO' THEN
+        ROLLBACK;
+        SET p_ket_qua='LOI_BR01_KHONG_CO_QUYEN', p_thong_bao='Chỉ phòng đào tạo được chuyển giai đoạn học kỳ';
+        LEAVE proc;
+    END IF;
+    SELECT trang_thai INTO v_state FROM hoc_ky WHERE hoc_ky_id=p_hoc_ky_id FOR UPDATE;
+    IF v_state IS NULL THEN
+        ROLLBACK;
+        SET p_ket_qua='LOI_KHONG_TON_TAI',p_thong_bao='Không tìm thấy học kỳ';
+        LEAVE proc;
+    END IF;
+    IF v_state=p_trang_thai AND v_state IN ('MO_DANG_KY','DANG_HOC') THEN
+        COMMIT;
+        SET p_ket_qua='DA_XU_LY',p_thong_bao='Học kỳ đã ở trạng thái này';
+        LEAVE proc;
+    END IF;
+    IF NOT ((v_state='CHUAN_BI' AND p_trang_thai='MO_DANG_KY') OR
+            (v_state='MO_DANG_KY' AND p_trang_thai='DANG_HOC')) OR p_trang_thai IS NULL THEN
+        ROLLBACK;
+        SET p_ket_qua='LOI_UC06_SAI_TRANG_THAI',p_thong_bao='Chỉ chuyển CHUAN_BI → MO_DANG_KY → DANG_HOC';
+        LEAVE proc;
+    END IF;
+    UPDATE hoc_ky SET trang_thai=p_trang_thai WHERE hoc_ky_id=p_hoc_ky_id;
+    INSERT INTO audit_logs(tai_khoan_id,hanh_dong,bang_tac_dong,khoa_ban_ghi,du_lieu_cu,du_lieu_moi,ly_do)
+    VALUES(p_tai_khoan_id,'KHAC','hoc_ky',p_hoc_ky_id,JSON_OBJECT('trang_thai',v_state),JSON_OBJECT('trang_thai',p_trang_thai),'Chuyển giai đoạn học kỳ');
+    COMMIT;
+    SET p_ket_qua='THANH_CONG',p_thong_bao=CONCAT('Đã chuyển học kỳ sang ',p_trang_thai);
+END$$
 DELIMITER ;
 
 SELECT ROUTINE_NAME AS thu_tuc
