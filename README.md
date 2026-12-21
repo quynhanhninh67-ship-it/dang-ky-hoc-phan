@@ -13,9 +13,9 @@
 5. **Tạ Đức Anh** — Phát triển Giao diện & Kiểm thử (Java Swing / Kiểm thử)
 
 ## Kiến trúc & Công nghệ
-- **Cơ sở dữ liệu:** MySQL (`utf8mb4`), thiết kế đạt chuẩn tối thiểu 3NF (20 bảng), Stored Procedure, Function, Trigger, View (có view phân quyền), Index, phân quyền vai trò (`db_migrator`, `app_rw`, `reporting_ro`) và sao lưu/phục hồi bằng `mysqldump`.
-- **Tầng ứng dụng & giao diện:** Java / JDBC / DAO / Service và giao diện desktop Java Swing trên NetBeans.
-- **Kiểm thử & triển khai:** Testcontainers trên MySQL thật, `docker-compose.yml` và `.env.example`.
+- **Cơ sở dữ liệu:** MySQL (`utf8mb4`), thiết kế đạt chuẩn 3NF (20 bảng), Stored Procedure, Function, Trigger, View (có view phân quyền), Index, phân quyền vai trò (`db_migrator`, `app_rw`, `reporting_ro`) và sao lưu/phục hồi bằng `mysqldump`.
+- **Ứng dụng & giao diện:** Java / JDBC / DAO / Service và giao diện desktop Java Swing trên NetBeans.
+- **Kiểm thử & triển khai:** Kiểm thử tích hợp/tự động với MySQL, `docker-compose.yml` và `.env.example`.
 
 ## Chạy giao diện Java
 
@@ -39,5 +39,5 @@ dang-ky-hoc-phan/
 │   └── testcontainers/      # Điểm mở rộng cho kiểm thử ngoài module Java
 ├── .env.example           # Mẫu biến môi trường kết nối CSDL (không chứa bí mật thật)
 ├── docker-compose.yml     # Dựng dịch vụ MySQL cục bộ
-├── CONTRIBUTING.md        # Quy định đóng góp mã nguồn, nhánh, PR & review chéo
-└── README.md              # Tổng quan dự án và hướng dẫn khởi tạo
+├── CONTRIBUTING.md        # Quy định làm việc trên nhánh, PR & review chéo
+└── README.md              # Tổng quan dự án và hướng dẫn khởi tạo nhanh
