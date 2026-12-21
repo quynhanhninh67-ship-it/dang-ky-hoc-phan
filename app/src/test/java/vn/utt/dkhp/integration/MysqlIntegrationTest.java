@@ -408,8 +408,10 @@ class MysqlIntegrationTest {
             st.executeUpdate("INSERT INTO hoc_ky(ma_hoc_ky,nam_hoc,so_thu_tu,ngay_bat_dau,ngay_ket_thuc,han_huy_dang_ky,trang_thai) VALUES('20972','2097-2098',2,'2098-02-01','2098-06-30','2098-02-10 00:00:00','DANG_HOC')");
             st.executeUpdate("INSERT INTO dot_dang_ky(hoc_ky_id,ten_dot,bat_dau,ket_thuc) SELECT hoc_ky_id,'TEST-GRADE','2098-01-01 00:00:00','2098-01-10 00:00:00' FROM hoc_ky WHERE ma_hoc_ky='20972'");
             st.executeUpdate("INSERT INTO lop_hoc_phan(ma_lop_hp,hoc_phan_id,hoc_ky_id,nhom,giang_vien_id,trang_thai) SELECT 'TEST-GRADE-20972',(SELECT MIN(hoc_phan_id) FROM hoc_phan),hoc_ky_id,1,1,'DANG_HOC' FROM hoc_ky WHERE ma_hoc_ky='20972'");
-            st.executeUpdate("INSERT INTO dang_ky(sinh_vien_id,lop_hp_id,dot_id) SELECT (SELECT MAX(sinh_vien_id) FROM sinh_vien),l.lop_hp_id,d.dot_id FROM lop_hoc_phan l JOIN dot_dang_ky d ON d.hoc_ky_id=l.hoc_ky_id WHERE l.ma_lop_hp='TEST-GRADE-20972'");
-        }
+int sv = queryInt("SELECT MAX(sinh_vien_id) FROM sinh_vien");
+int lhp = queryInt("SELECT lop_hp_id FROM lop_hoc_phan WHERE ma_lop_hp='TEST-GRADE-20972'");
+int dot = queryInt("SELECT dot_id FROM dot_dang_ky WHERE ten_dot='TEST-GRADE'");
+st.executeUpdate("INSERT INTO dang_ky(sinh_vien_id,lop_hp_id,dot_id) VALUES (" + sv + "," + lhp + "," + dot + ")");        }
         long section = queryInt("SELECT lop_hp_id FROM lop_hoc_phan WHERE ma_lop_hp='TEST-GRADE-20972'");
         long registration = queryInt("SELECT dang_ky_id FROM dang_ky WHERE lop_hp_id="+section);
         var lecturer = new vn.utt.dkhp.repository.StaffRepository(staff("gv0001"));
