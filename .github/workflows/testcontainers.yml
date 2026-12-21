@@ -17,10 +17,11 @@ jobs:
           java-version: '21'
       - name: Check Docker
         run: docker info
-      - name: Run integration tests including ORM and API
+      - name: Run MySQL integration tests including Flyway, Q21 and concurrency
         working-directory: app
-        run: mvn -B -Dtest=MysqlIntegrationTest test
-      - name: Verify all 31 tests executed and passed
+        run: mvn -B -Dtest=MysqlIntegrationTest test | tee ../dt04-integration.log
+        shell: bash
+      - name: Verify all 33 tests executed and passed
         run: |
           python3 - <<'PY'
           from pathlib import Path
@@ -29,9 +30,9 @@ jobs:
           assert len(p) == 1, p
           r = ET.parse(p[0]).getroot().attrib
           print(r)
-          assert int(r['tests']) == 31
+          assert int(r['tests']) == 33
           assert all(int(r[k]) == 0 for k in ('failures','errors','skipped'))
-          print('PASS: 31/31 actual MySQL integration tests')
+          print('PASS: 33/33 actual MySQL integration tests')
           PY
 
   clean-deploy-restore:
