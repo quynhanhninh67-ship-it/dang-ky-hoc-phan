@@ -27,5 +27,5 @@ jobs:
 
       - name: Verify tests were not skipped
         run: |
-          grep 'tests="21"' app/target/surefire-reports/TEST-*MysqlIntegrationTest.xml
+          grep 'tests="29"' app/target/surefire-reports/TEST-*MysqlIntegrationTest.xml
           grep 'skipped="0"' app/target/surefire-reports/TEST-*MysqlIntegrationTest.xml
