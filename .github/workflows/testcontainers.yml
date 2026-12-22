@@ -1,6 +1,6 @@
-name: DT04 MySQL Testcontainers
+name: DT04 MySQL Testcontainers and deployment
 
-on: push
+on: [push, pull_request]
 
 permissions:
   contents: read
@@ -9,23 +9,64 @@ jobs:
   integration-test:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
-
     steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '21'
-
       - name: Check Docker
         run: docker info
-
-      - name: Run MySQL integration tests
+      - name: Run MySQL integration tests including Flyway, Q21 and concurrency
         working-directory: app
-        run: mvn -B -Dtest=MysqlIntegrationTest test
-
-      - name: Verify tests were not skipped
+        run: mvn -B -Dtest=MysqlIntegrationTest test | tee ../dt04-integration.log
+        shell: bash
+      - name: Verify all 33 tests executed and passed
         run: |
-          grep 'tests="29"' app/target/surefire-reports/TEST-*MysqlIntegrationTest.xml
-          grep 'skipped="0"' app/target/surefire-reports/TEST-*MysqlIntegrationTest.xml
+          python3 - <<'PY'
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+          p = list(Path('app/target/surefire-reports').glob('TEST-*MysqlIntegrationTest.xml'))
+          assert len(p) == 1, p
+          r = ET.parse(p[0]).getroot().attrib
+          print(r)
+          assert int(r['tests']) == 33
+          assert all(int(r[k]) == 0 for k in ('failures','errors','skipped'))
+          print('PASS: 33/33 actual MySQL integration tests')
+          PY
+
+  clean-deploy-restore:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      COMPOSE_PROJECT_NAME: dt04-ci-${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Clean Compose deployment and automatic migration/seed
+        run: docker compose up --build -d
+      - name: Verify DB, roles, API and OpenAPI
+        run: |
+          curl --fail --retry 30 --retry-all-errors --retry-delay 4 --max-time 10 http://127.0.0.1:8080/health
+          curl -fsS http://127.0.0.1:8080/openapi.json > /tmp/dt04-openapi.json
+          python3 - <<'PY'
+          import json
+          doc=json.load(open('/tmp/dt04-openapi.json'))
+          assert len(doc['paths']) >= 9
+          PY
+          docker compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -uapp_rw -N dang_ky_hoc_phan -e "SELECT COUNT(*) FROM hoc_ky; SELECT COUNT(*) FROM dang_ky;"'
+          curl -fsS -u 2401010001:123456 http://127.0.0.1:8080/api/grades?term=20252 > /tmp/dt04-grades.json
+          python3 - <<'PY'
+          import json
+          data=json.load(open('/tmp/dt04-grades.json'))
+          assert len(data)==5, data
+          PY
+          status=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/api/grades?term=20252)
+          test "$status" = 401
+      - name: Demonstrate recovery after accidental deletion in disposable database
+        run: bash database/deployment/verify-restore-ci.sh
+      - name: Service logs
+        if: always()
+        run: docker compose logs --tail=150
+      - name: Remove disposable CI containers and volumes
+        if: always()
+        run: docker compose down -v
