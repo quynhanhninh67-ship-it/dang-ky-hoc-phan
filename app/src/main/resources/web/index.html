@@ -1905,9 +1905,14 @@ async function loadManagement() {
                                 option.textContent = display(v);
                                 input.appendChild(option);
                             });
-                        } else {
-                            input = document.createElement("input");
-                        }
+                       } else {
+    try {
+        input = await foreignKeyInput(f);
+    } catch(error) {
+        message(error.message,"error");
+        return;
+    }
+}
 
                         let value = record
                             ? record[f.name]
@@ -2373,6 +2378,75 @@ async function loadOperations() {
     operation.onchange = buildForm;
     await buildForm();
 } 
+    const foreignKeyConfig = {
+    khoa_id: ["FACULTY","khoa_id","ma_khoa","ten_khoa"],
+    bo_mon_id: ["DEPARTMENT","bo_mon_id","ma_bo_mon","ten_bo_mon"],
+    nganh_id: ["MAJOR","nganh_id","ma_nganh","ten_nganh"],
+    hoc_phan_id: ["COURSE","hoc_phan_id","ma_hp","ten_hp"],
+    hoc_phan_dk_id: ["COURSE","hoc_phan_id","ma_hp","ten_hp"],
+    hoc_ky_id: ["TERM","hoc_ky_id","ma_hoc_ky","nam_hoc"],
+    phong_id: ["ROOM","phong_id","ma_phong","toa_nha"],
+    giang_vien_id: ["TEACHER","giang_vien_id","ma_gv","ho_dem","ten"],
+    quan_ly_id: ["TEACHER","giang_vien_id","ma_gv","ho_dem","ten"],
+    co_van_id: ["TEACHER","giang_vien_id","ma_gv","ho_dem","ten"],
+    lop_id: ["HOMEROOM","lop_id","ma_lop","ten_lop"],
+    sinh_vien_id: ["STUDENT","sinh_vien_id","ma_sv","ho_dem","ten"],
+    lop_hp_id: ["SECTION","lop_hp_id","ma_lop_hp"]
+};
+
+async function foreignKeyInput(f) {
+    const config = foreignKeyConfig[f.name];
+
+    if (!config) {
+        return document.createElement("input");
+    }
+
+    let [catalog,key,...names] = config;
+
+    if (currentRole === "QUAN_TRI") {
+        if (f.name === "sinh_vien_id") {
+            catalog = "STUDENT_DIRECTORY";
+            names = ["ma_sv","ho_ten"];
+        }
+
+        if (f.name === "giang_vien_id") {
+            catalog = "TEACHER_DIRECTORY";
+            names = ["ma_gv","ho_ten"];
+        }
+    }
+
+    const result = await api(
+        "staff/catalog?name=" + catalog
+    );
+
+    const select = document.createElement("select");
+
+    const empty = document.createElement("option");
+    empty.value = "";
+    empty.textContent = f.nullable
+        ? "-- Không chọn --"
+        : "-- Vui lòng chọn --";
+
+    select.appendChild(empty);
+
+    result.rows.forEach(row => {
+        const item = Object.fromEntries(
+            result.columns.map((k,i) => [k,row[i]])
+        );
+
+        const option = document.createElement("option");
+
+        option.value = item[key];
+        option.textContent = names
+            .map(n => item[n])
+            .filter(v => v != null && v !== "")
+            .join(" - ");
+
+        select.appendChild(option);
+    });
+
+    return select;
+}
 </script>
 </body>
 </html>
