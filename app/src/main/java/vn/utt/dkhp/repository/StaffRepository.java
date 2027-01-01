@@ -38,8 +38,22 @@ public final class StaffRepository {
         try(PreparedStatement p=c.prepareStatement(sql)){bind(p,args);try(ResultSet r=p.executeQuery()){
             List<String> columns=new ArrayList<>(); List<Object[]> rows=new ArrayList<>();
             for(int i=1;i<=r.getMetaData().getColumnCount();i++)columns.add(r.getMetaData().getColumnLabel(i));
-            while(r.next()){Object[] row=new Object[columns.size()];for(int i=0;i<row.length;i++)row[i]=r.getObject(i+1);rows.add(row);}
-            return new GridData(columns,rows);
+while (r.next()) {
+    Object[] row = new Object[columns.size()];
+
+    for (int i = 0; i < row.length; i++) {
+        Object value = r.getObject(i + 1);
+
+        if (value instanceof java.time.temporal.TemporalAccessor
+                || value instanceof java.util.Date) {
+            row[i] = value.toString();
+        } else {
+            row[i] = value;
+        }
+    }
+
+    rows.add(row);
+}            return new GridData(columns,rows);
         }}
     }
     private static Object scalar(Connection c,String sql,Object... params)throws SQLException{
