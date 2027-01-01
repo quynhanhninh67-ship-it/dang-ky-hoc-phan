@@ -102,8 +102,12 @@ if (method.equals("GET") && path.equals("/")) {
     "/api/staff/enter-grade",
   "/api/staff/publish",
 "/api/staff/save",
-"/api/staff/remove"
-);
+"/api/staff/remove",
+"/api/staff/add-hold",
+"/api/staff/lift-hold",
+"/api/staff/adjust-grade",
+"/api/staff/term-phase",
+"/api/staff/close-term");
             if(!gets.contains(path) && !posts.contains(path)) {
                 send(e,404,Map.of("error","Không tìm thấy API.")); return;
             }
@@ -249,7 +253,66 @@ case "/api/staff/remove" -> {
         "message","Xóa dữ liệu thành công."
     ));
 }
-                   
+case "/api/staff/add-hold" -> {
+    JsonNode b = body(e);
+
+    new StaffRepository(user).addHold(
+        positiveInteger(b,"studentId"),
+        requiredString(b,"type"),
+        requiredString(b,"reason"),
+        b.path("until").asText("")
+    );
+
+    send(e,200,Map.of(
+        "message","Khóa đăng ký thành công."
+    ));
+}
+
+case "/api/staff/lift-hold" -> {
+    JsonNode b = body(e);
+
+    new StaffRepository(user).liftHold(
+        positiveInteger(b,"holdId")
+    );
+
+    send(e,200,Map.of(
+        "message","Gỡ khóa thành công."
+    ));
+}
+
+case "/api/staff/adjust-grade" -> {
+    JsonNode b = body(e);
+
+    var r = new StaffRepository(user).adjust(
+        positiveInteger(b,"registrationId"),
+        new java.math.BigDecimal(requiredString(b,"qt")),
+        new java.math.BigDecimal(requiredString(b,"thi")),
+        requiredString(b,"reason")
+    );
+
+    send(e,r.ok()?200:409,r);
+}
+
+case "/api/staff/term-phase" -> {
+    JsonNode b = body(e);
+
+    var r = new StaffRepository(user).phase(
+        positiveInteger(b,"termId"),
+        requiredString(b,"phase")
+    );
+
+    send(e,r.ok()?200:409,r);
+}
+
+case "/api/staff/close-term" -> {
+    JsonNode b = body(e);
+
+    var r = new StaffRepository(user).closeTerm(
+        positiveInteger(b,"termId")
+    );
+
+    send(e,r.ok()?200:409,r);
+}
 case "/api/staff/report" -> send(e,200,
         new StaffRepository(user).load(StaffCatalog.REPORT));
 
