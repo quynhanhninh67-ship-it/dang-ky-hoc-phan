@@ -351,6 +351,7 @@ case "/api/staff/accounts" -> send(e,200,
         } catch (SecurityException ex) {
             send(e,403,Map.of("error","Không có quyền thực hiện."));
         } catch (IllegalArgumentException | com.fasterxml.jackson.core.JsonProcessingException ex) {
+            ex.printStackTrace();
             send(e,400,Map.of("error","Tham số hoặc JSON không hợp lệ."));
         } catch (Exception ex) {
             // Không trả SQL, stack trace, password hay config qua HTTP.
