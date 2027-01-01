@@ -21,7 +21,7 @@ jobs:
         working-directory: app
         run: mvn -B -Dtest=MysqlIntegrationTest test | tee ../dt04-integration.log
         shell: bash
-      - name: Verify all 33 tests executed and passed
+      - name: Verify all 39 tests executed and passed
         run: |
           python3 - <<'PY'
           from pathlib import Path
@@ -30,9 +30,9 @@ jobs:
           assert len(p) == 1, p
           r = ET.parse(p[0]).getroot().attrib
           print(r)
-          assert int(r['tests']) == 33
+          assert int(r['tests']) == 39
           assert all(int(r[k]) == 0 for k in ('failures','errors','skipped'))
-          print('PASS: 33/33 actual MySQL integration tests')
+          print('PASS: 39/39 actual MySQL integration tests')
           PY
 
   clean-deploy-restore:
