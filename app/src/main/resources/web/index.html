@@ -1212,6 +1212,343 @@ el("cancelDialog").onclick = () => {
 
 el("confirmAction").onclick = executeAction;
 el("exportBtn").onclick = printReport;
+    
+// ==================================================
+// CAP NHAT GIAO DIEN SINH VIEN - V3
+// ==================================================
+
+let registeredCourses = new Map();
+
+const originalFillTerms = fillTerms;
+const originalLoad = load;
+const originalSelectable = selectable;
+const originalRenderSummary = renderSummary;
+
+fillTerms = function () {
+    const username = el("username").value.trim();
+
+    // Ma sinh vien demo gom 10 chu so.
+    // Hai chu so dau bieu thi khoa nhap hoc.
+    if (/^\d{10}$/.test(username)) {
+        const admissionYear =
+            2000 + Number(username.slice(0, 2));
+
+        terms = terms.filter(t =>
+            Number(String(t.ma_hoc_ky).slice(0, 4))
+                >= admissionYear
+        );
+    }
+
+    terms.sort((a, b) =>
+        String(b.ma_hoc_ky).localeCompare(
+            String(a.ma_hoc_ky)
+        )
+    );
+
+    originalFillTerms();
+};
+
+chooseSuitableTerm = function (page) {
+    if (currentRole !== "SINH_VIEN") return;
+
+    let term;
+
+    if (page === "grades") {
+        term = terms.find(t =>
+            ["DA_CHOT", "KET_THUC"].includes(
+                t.trang_thai
+            )
+        );
+    } else if (page === "timetable") {
+        term = terms.find(t =>
+            t.trang_thai === "DANG_HOC"
+        ) || terms.find(t =>
+            t.trang_thai === "MO_DANG_KY"
+        );
+    } else if (page === "sections") {
+        term = terms.find(t =>
+            t.trang_thai === "MO_DANG_KY"
+        );
+    }
+
+    if (term) {
+        el("term").value = term.ma_hoc_ky;
+    }
+};
+
+load = async function () {
+    if (busy || !currentPage) return;
+
+    const page = currentPage;
+    const term = el("term").value;
+    const version = ++requestVersion;
+
+    ready = false;
+    selected.clear();
+    registeredCourses.clear();
+
+    updateButtons();
+    el("data").replaceChildren();
+    message("Đang tải dữ liệu...");
+
+    try {
+        if (page === "sections") {
+            const registrations = await api(
+                "registrations?term=" +
+                encodeURIComponent(term)
+            );
+
+            if (version !== requestVersion) return;
+
+            registeredCourses = new Map(
+                registrations
+                    .filter(r =>
+                        r.trang_thai === "DA_DANG_KY"
+                    )
+                    .map(r => [r.ma_hp, r])
+            );
+        }
+
+        if (version !== requestVersion ||
+            page !== currentPage ||
+            term !== el("term").value) return;
+
+        await originalLoad();
+
+    } catch (error) {
+        if (version !== requestVersion) return;
+        message(error.message, "error");
+        updateButtons();
+    }
+};
+
+selectable = function (row) {
+    if (currentPage === "sections") {
+        if (registeredCourses.has(row.ma_hp)) {
+            return false;
+        }
+
+        if (!row.lich_hoc) return false;
+    }
+
+    return originalSelectable(row);
+};
+
+renderSummary = function () {
+    originalRenderSummary();
+
+    if (currentPage === "sections") {
+        const active = Array.from(
+            registeredCourses.values()
+        );
+
+        addStat(
+            "Học phần đã đăng ký",
+            active.length
+        );
+
+        addStat(
+            "Tín chỉ đã đăng ký",
+            active.reduce((sum, row) =>
+                sum + Number(row.so_tin_chi || 0), 0
+            )
+        );
+    }
+};
+
+const originalRender = render;
+
+render = function (all = false) {
+    originalRender(all);
+
+    if (currentPage !== "sections") return;
+
+    const filtered = filteredRows();
+
+    const visible = all
+        ? filtered
+        : filtered.slice(
+            (pageNumber - 1) * PAGE_SIZE,
+            pageNumber * PAGE_SIZE
+        );
+
+    const tableRows = el("data").querySelectorAll(
+        "tbody tr"
+    );
+
+    tableRows.forEach((tr, index) => {
+        const item = visible[index];
+
+        if (!item || !tr.cells.length) return;
+
+        const cell = tr.cells[0];
+
+        if (registeredCourses.has(item.ma_hp)) {
+            const registered =
+                registeredCourses.get(item.ma_hp);
+
+            cell.textContent =
+                registered.ma_lop_hp === item.ma_lop_hp
+                    ? "Đã đăng ký"
+                    : "Đã đăng ký lớp khác";
+
+            cell.style.color = "#217346";
+            cell.style.fontWeight = "bold";
+
+        } else if (Number(item.con_trong) <= 0) {
+            cell.textContent = "Hết chỗ";
+            cell.style.color = "#b42318";
+
+        } else if (!item.lich_hoc) {
+            cell.textContent = "Chưa có lịch";
+            cell.style.color = "#956000";
+        }
+    });
+};
+
+function getDayNumber(value) {
+    const day = normalize(value).trim();
+
+    const mapping = {
+        "thu hai": 2,
+        "thu ba": 3,
+        "thu tu": 4,
+        "thu nam": 5,
+        "thu sau": 6,
+        "thu bay": 7,
+        "chu nhat": 8,
+        "cn": 8,
+        "t2": 2,
+        "t3": 3,
+        "t4": 4,
+        "t5": 5,
+        "t6": 6,
+        "t7": 7,
+        "thu 2": 2,
+        "thu 3": 3,
+        "thu 4": 4,
+        "thu 5": 5,
+        "thu 6": 6,
+        "thu 7": 7,
+        "thu 8": 8
+    };
+
+    return mapping[day] || Number(day);
+}
+
+renderCalendar = function (data) {
+    const days = [
+        "Thứ 2", "Thứ 3", "Thứ 4",
+        "Thứ 5", "Thứ 6", "Thứ 7",
+        "Chủ nhật"
+    ];
+
+    const table = document.createElement("table");
+    table.className = "calendar";
+
+    const header = table.createTHead().insertRow();
+
+    days.forEach(day => {
+        const th = document.createElement("th");
+        th.textContent = day;
+        header.appendChild(th);
+    });
+
+    const row = table.createTBody().insertRow();
+
+    days.forEach((day, index) => {
+        const cell = row.insertCell();
+
+        const lessons = data.filter(item =>
+            getDayNumber(item.thu) === index + 2
+        );
+
+        lessons.sort((a, b) =>
+            Number(a.tiet_bat_dau) -
+            Number(b.tiet_bat_dau)
+        );
+
+        if (!lessons.length) {
+            cell.textContent = "—";
+        }
+
+        lessons.forEach(item => {
+            const lesson =
+                document.createElement("div");
+
+            lesson.className = "lesson";
+
+            const title =
+                document.createElement("strong");
+
+            title.textContent = item.ten_hp;
+
+            const section =
+                document.createElement("div");
+
+            section.textContent =
+                display(item.ma_lop_hp);
+
+            const period =
+                document.createElement("div");
+
+            period.textContent =
+                "Tiết " + item.tiet_bat_dau +
+                "–" + item.tiet_ket_thuc;
+
+            const room =
+                document.createElement("div");
+
+            room.textContent =
+                "Phòng: " + display(item.ma_phong);
+
+            const teacher =
+                document.createElement("div");
+
+            teacher.textContent =
+                display(item.giang_vien);
+
+            const weeks =
+                document.createElement("div");
+
+            weeks.textContent =
+                "Tuần " +
+                display(item.tuan_bat_dau) +
+                "–" +
+                display(item.tuan_ket_thuc);
+
+            lesson.append(
+                title, section, period,
+                room, teacher, weeks
+            );
+
+            cell.appendChild(lesson);
+        });
+    });
+
+    el("data").appendChild(table);
+
+    const unknown = data.filter(item =>
+        ![2, 3, 4, 5, 6, 7, 8].includes(
+            getDayNumber(item.thu)
+        )
+    );
+
+    if (unknown.length) {
+        const warning = document.createElement("p");
+
+        warning.textContent =
+            "Có " + unknown.length +
+            " buổi học chưa xác định được thứ.";
+
+        warning.className = "error";
+        el("data").appendChild(warning);
+    }
+};
+
+el("term").onchange = () => load();
+el("reloadBtn").onclick = () => load();
+
 </script>
 </body>
 </html>
