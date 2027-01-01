@@ -1549,7 +1549,193 @@ renderCalendar = function (data) {
 
 el("term").onchange = () => load();
 el("reloadBtn").onclick = () => load();
+const renderBeforeLecturer = render;
 
+render = function(all = false) {
+    renderBeforeLecturer(all);
+
+    if (currentRole !== "GIANG_VIEN") return;
+
+    el("exportBtn").hidden = true;
+
+    if (currentPage !== "staff/lecturer-classes") return;
+
+    const panel = document.createElement("div");
+    panel.style.padding = "15px";
+
+    const select = document.createElement("select");
+
+    rows.forEach(r => {
+        const option = document.createElement("option");
+        option.value = r.lop_hp_id;
+        option.textContent =
+            r.ma_lop_hp + " - " + r.ten_hp;
+        select.appendChild(option);
+    });
+
+    const viewBtn = document.createElement("button");
+    viewBtn.textContent = "Xem danh sách sinh viên";
+    viewBtn.disabled = !rows.length;
+
+    const roster = document.createElement("div");
+    roster.style.marginTop = "15px";
+
+    panel.append(select, viewBtn, roster);
+    el("data").prepend(panel);
+
+    viewBtn.onclick = async () => {
+        const sectionId = Number(select.value);
+        const section = rows.find(
+            r => Number(r.lop_hp_id) === sectionId
+        );
+
+        viewBtn.disabled = true;
+        select.disabled = true;
+        roster.replaceChildren();
+
+        try {
+            const result = await api(
+                "staff/roster?sectionId=" + sectionId
+            );
+
+            const students = result.rows.map(r =>
+                Object.fromEntries(
+                    result.columns.map((c,i) => [c,r[i]])
+                )
+            );
+
+            const locked = !!section.diem_cong_bo_luc ||
+                ["KET_THUC","HUY"].includes(section.trang_thai);
+
+            const title = document.createElement("h3");
+            title.textContent =
+                "Danh sách sinh viên - " + section.ma_lop_hp;
+            roster.appendChild(title);
+
+            const table = document.createElement("table");
+            const header = table.createTHead().insertRow();
+
+            ["Mã SV","Họ tên","Điểm quá trình",
+             "Điểm thi","Lần thi","Ghi chú","Thao tác"]
+            .forEach(label => {
+                const th = document.createElement("th");
+                th.textContent = label;
+                header.appendChild(th);
+            });
+
+            const tbody = table.createTBody();
+
+            students.forEach(s => {
+                const tr = tbody.insertRow();
+
+                tr.insertCell().textContent = s.ma_sv;
+                tr.insertCell().textContent = s.ho_ten;
+
+                function gradeInput(value) {
+                    const input = document.createElement("input");
+                    input.type = "number";
+                    input.min = "0";
+                    input.max = "10";
+                    input.step = "0.1";
+                    input.style.width = "75px";
+                    input.value = value ?? "";
+                    input.disabled = locked;
+                    tr.insertCell().appendChild(input);
+                    return input;
+                }
+
+                const qt = gradeInput(s.diem_qua_trinh);
+                const thi = gradeInput(s.diem_thi);
+
+                const attempt = document.createElement("select");
+                [1,2].forEach(n => {
+                    const option = document.createElement("option");
+                    option.value = n;
+                    option.textContent = n;
+                    attempt.appendChild(option);
+                });
+
+                attempt.value = s.lan_thi || 1;
+                attempt.disabled = locked;
+                tr.insertCell().appendChild(attempt);
+
+                const note = document.createElement("input");
+                note.value = s.ghi_chu ?? "";
+                note.disabled = locked;
+                tr.insertCell().appendChild(note);
+
+                const save = document.createElement("button");
+                save.textContent = locked ? "Đã khóa" : "Lưu điểm";
+                save.disabled = locked;
+
+                tr.insertCell().appendChild(save);
+
+                save.onclick = async () => {
+                    if (qt.value === "" || thi.value === "" ||
+                        !qt.checkValidity() ||
+                        !thi.checkValidity()) {
+                        message("Nhập điểm hợp lệ từ 0 đến 10.", "error");
+                        return;
+                    }
+
+                    save.disabled = true;
+
+                    try {
+                        await api("staff/enter-grade", {
+                            registrationId: Number(s.dang_ky_id),
+                            qt: qt.value,
+                            thi: thi.value,
+                            attempt: Number(attempt.value),
+                            note: note.value
+                        });
+
+                        message("Đã lưu điểm cho " + s.ho_ten);
+                        save.textContent = "Đã lưu";
+                    } catch(error) {
+                        message(error.message,"error");
+                    } finally {
+                        save.disabled = false;
+                    }
+                };
+            });
+
+            roster.appendChild(table);
+
+            const publish = document.createElement("button");
+            publish.textContent = locked
+                ? "Điểm đã khóa"
+                : "Công bố điểm";
+
+            publish.disabled = locked || !students.length;
+
+            publish.onclick = async () => {
+                if (!confirm("Công bố điểm của lớp này?")) return;
+
+                publish.disabled = true;
+
+                try {
+                    const r = await api("staff/publish", {
+                        sectionId: sectionId
+                    });
+
+                    await load();
+                    message(r.message || "Công bố thành công.");
+                } catch(error) {
+                    message(error.message,"error");
+                    publish.disabled = false;
+                }
+            };
+
+            roster.appendChild(publish);
+
+        } catch(error) {
+            message(error.message,"error");
+        } finally {
+            viewBtn.disabled = false;
+            select.disabled = false;
+        }
+    };
+};
 </script>
 </body>
 </html>
