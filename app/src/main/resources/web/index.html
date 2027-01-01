@@ -1,0 +1,321 @@
+
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UTT - Đăng ký học phần</title>
+<style>
+* { box-sizing: border-box; }
+body {
+    margin: 0;
+    font-family: Arial, sans-serif;
+    background: #f0f4f8;
+    color: #243247;
+}
+header {
+    background: #123c70;
+    color: white;
+    padding: 20px 30px;
+}
+header h2 { margin: 0 0 8px; }
+.panel {
+    background: white;
+    padding: 24px;
+    border-radius: 10px;
+    margin: 24px auto;
+    max-width: 1400px;
+}
+#login { max-width: 420px; }
+input, button {
+    padding: 11px;
+    margin: 5px;
+    border-radius: 5px;
+    border: 1px solid #ccd5df;
+    font-size: 14px;
+}
+#login input { width: 96%; }
+button {
+    background: #17549a;
+    color: white;
+    cursor: pointer;
+    border: none;
+}
+button:hover { background: #123c70; }
+nav {
+    display: flex;
+    flex-wrap: wrap;
+    background: #e7eef7;
+    padding: 10px;
+}
+table {
+    border-collapse: collapse;
+    width: 100%;
+    font-size: 14px;
+}
+th, td {
+    border: 1px solid #dce3ec;
+    padding: 12px;
+    text-align: left;
+}
+th { background: #123c70; color: white; }
+tr:nth-child(even) { background: #f4f7fb; }
+#data { overflow-x: auto; }
+#message { color: #a52a2a; }
+footer {
+    text-align: center;
+    padding: 20px;
+    color: #607080;
+}
+@media print {
+    nav, footer, #controls, #message, button {
+        display: none !important;
+    }
+    body { background: white; }
+    .panel { margin: 0; padding: 0; }
+}
+</style>
+</head>
+<body>
+
+<header>
+    <h2>TRƯỜNG ĐẠI HỌC CÔNG NGHỆ GIAO THÔNG VẬN TẢI</h2>
+    HỆ THỐNG ĐĂNG KÝ HỌC PHẦN
+</header>
+
+<section id="login" class="panel">
+    <h2>Đăng nhập sinh viên</h2>
+    <form id="loginForm">
+        <input id="username" placeholder="Tên đăng nhập"
+               autocomplete="username" required>
+        <input id="password" type="password"
+               placeholder="Mật khẩu"
+               autocomplete="current-password" required>
+        <button type="submit">Đăng nhập</button>
+    </form>
+    <p id="loginError"></p>
+</section>
+
+<main id="dashboard" hidden>
+    <nav>
+        <button onclick="load('terms')">Học kỳ</button>
+        <button onclick="load('sections')">Học phần</button>
+        <button onclick="load('registrations')">Lịch sử đăng ký</button>
+        <button onclick="load('timetable')">Thời khóa biểu</button>
+        <button onclick="load('grades')">Bảng điểm</button>
+        <button onclick="load('gpa')">GPA</button>
+        <button onclick="logout()">Đăng xuất</button>
+    </nav>
+
+    <section class="panel">
+        <h2 id="pageTitle">Thông tin học tập</h2>
+
+        <div id="controls">
+            <label>Mã học kỳ:</label>
+            <input id="term" value="20262">
+            <input id="search" placeholder="Tìm học phần">
+            <button onclick="load(currentPage)">Tra cứu</button>
+            <button onclick="registerCourse()">Đăng ký</button>
+            <button onclick="dropCourse()">Hủy đăng ký</button>
+            <button onclick="printReport()">In / Lưu PDF</button>
+        </div>
+
+        <p id="message"></p>
+        <div id="data"></div>
+    </section>
+</main>
+
+<footer>Đồ án Cơ sở dữ liệu - DT04 - Nhóm 1</footer>
+
+<script>
+let authorization = "";
+let currentPage = "terms";
+let reportReady = false;
+
+const titles = {
+    terms: "Danh sách học kỳ",
+    sections: "Danh sách lớp học phần",
+    registrations: "Lịch sử đăng ký học phần",
+    timetable: "Thời khóa biểu",
+    grades: "Bảng điểm sinh viên",
+    gpa: "Điểm trung bình tích lũy"
+};
+
+const el = id => document.getElementById(id);
+
+async function api(path, body) {
+    const options = {
+        headers: {
+            "Authorization": authorization
+        },
+        cache: "no-store"
+    };
+
+    if (body !== undefined) {
+        options.method = "POST";
+        options.headers["Content-Type"] = "application/json";
+        options.body = JSON.stringify(body);
+    }
+
+    const response = await fetch("/api/" + path, options);
+    const result = await response.json();
+
+    if (!response.ok) {
+        throw new Error(result.error || result.message ||
+                        result.code || "Yêu cầu thất bại");
+    }
+
+    return result;
+}
+
+el("loginForm").addEventListener("submit", async event => {
+    event.preventDefault();
+
+    const user = el("username").value.trim();
+    const password = el("password").value;
+
+    const bytes = new TextEncoder().encode(user + ":" + password);
+    authorization = "Basic " +
+        btoa(Array.from(bytes, b => String.fromCharCode(b)).join(""));
+
+    el("password").value = "";
+
+    try {
+        const terms = await api("terms");
+        el("login").hidden = true;
+        el("dashboard").hidden = false;
+        el("loginError").textContent = "";
+        renderTable(terms);
+        el("pageTitle").textContent = titles.terms;
+        reportReady = true;
+    } catch (error) {
+        authorization = "";
+        el("loginError").textContent = error.message;
+    }
+});
+
+async function load(page) {
+    currentPage = page;
+    reportReady = false;
+    el("pageTitle").textContent = titles[page];
+    el("message").textContent = "Đang tải dữ liệu...";
+    el("data").replaceChildren();
+
+    const params = new URLSearchParams();
+
+    if (page !== "terms" && page !== "gpa") {
+        params.set("term", el("term").value.trim());
+    }
+
+    if (page === "sections") {
+        params.set("q", el("search").value.trim());
+    }
+
+    try {
+        const rows = await api(page + "?" + params.toString());
+        renderTable(rows);
+        el("message").textContent = "";
+        reportReady = true;
+    } catch (error) {
+        el("message").textContent = error.message;
+    }
+}
+
+function renderTable(rows) {
+    const area = el("data");
+    area.replaceChildren();
+
+    if (!Array.isArray(rows) || rows.length === 0) {
+        area.textContent = "Không có dữ liệu.";
+        return;
+    }
+
+    const keys = Object.keys(rows[0]);
+    const table = document.createElement("table");
+    const head = table.createTHead().insertRow();
+
+    keys.forEach(key => {
+        const th = document.createElement("th");
+        th.textContent = key;
+        head.appendChild(th);
+    });
+
+    const body = table.createTBody();
+
+    rows.forEach(item => {
+        const row = body.insertRow();
+        keys.forEach(key => {
+            row.insertCell().textContent = item[key] ?? "";
+        });
+    });
+
+    area.appendChild(table);
+}
+
+async function registerCourse() {
+    const input = prompt("Nhập ID lớp học phần:");
+    if (!input) return;
+
+    const sectionId = Number(input);
+    if (!Number.isSafeInteger(sectionId) || sectionId <= 0) {
+        el("message").textContent = "ID không hợp lệ.";
+        return;
+    }
+
+    try {
+        const result = await api("register", {
+            sectionId: sectionId,
+            requestId: crypto.randomUUID()
+        });
+        alert(result.message || result.code || "Đã xử lý");
+        await load("registrations");
+    } catch (error) {
+        el("message").textContent = error.message;
+    }
+}
+
+async function dropCourse() {
+    const input = prompt("Nhập ID đăng ký cần hủy:");
+    if (!input) return;
+
+    const registrationId = Number(input);
+    if (!Number.isSafeInteger(registrationId) ||
+        registrationId <= 0) return;
+
+    const reason = prompt("Nhập lý do hủy:");
+    if (!reason || !reason.trim()) return;
+
+    try {
+        const result = await api("drop", {
+            registrationId: registrationId,
+            reason: reason.trim()
+        });
+        alert(result.message || result.code || "Đã xử lý");
+        await load("registrations");
+    } catch (error) {
+        el("message").textContent = error.message;
+    }
+}
+
+function printReport() {
+    if (!reportReady) {
+        alert("Vui lòng tải dữ liệu trước.");
+        return;
+    }
+    window.print();
+}
+
+function logout() {
+    authorization = "";
+    reportReady = false;
+    el("data").replaceChildren();
+    el("message").textContent = "";
+    el("username").value = "";
+    el("password").value = "";
+    el("dashboard").hidden = true;
+    el("login").hidden = false;
+}
+</script>
+
+</body>
+</html>
