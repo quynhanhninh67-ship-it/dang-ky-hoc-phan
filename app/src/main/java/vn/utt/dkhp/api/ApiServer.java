@@ -57,6 +57,22 @@ public final class ApiServer implements AutoCloseable {
             e.getResponseHeaders().set("Cache-Control","no-store");
             e.getResponseHeaders().set("X-Content-Type-Options","nosniff");
             String path=e.getRequestURI().getPath(), method=e.getRequestMethod();
+            
+if (method.equals("GET") && path.equals("/")) {
+    try (var in = ApiServer.class.getResourceAsStream("/web/index.html")) {
+        if (in == null) {
+            send(e, 404, Map.of("error", "Website chưa được tạo."));
+            return;
+        }
+        byte[] html = in.readAllBytes();
+        e.getResponseHeaders().set(
+            "Content-Type", "text/html; charset=utf-8");
+        e.sendResponseHeaders(200, html.length);
+        e.getResponseBody().write(html);
+    }
+    return;
+}
+
             if (path.equals("/health") && method.equals("GET")) {
                 try (var c=Database.getConnection()) {
                     boolean ok=c.isValid(2);
