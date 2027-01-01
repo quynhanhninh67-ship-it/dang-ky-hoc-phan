@@ -1736,6 +1736,353 @@ render = function(all = false) {
         }
     };
 };
+    menus.PHONG_DAO_TAO.unshift(
+    ["staff/manage", "Quản lý đào tạo"]
+);
+
+menus.QUAN_TRI.unshift(
+    ["staff/manage", "Quản lý tài khoản"]
+);
+
+const navigateBeforeManagement = navigate;
+const loadBeforeManagement = load;
+
+let managementCatalog = "";
+
+navigate = async function(page) {
+    if (page !== "staff/manage") {
+        return navigateBeforeManagement(page);
+    }
+
+    if (busy) return;
+
+    currentPage = page;
+    el("pageTitle").textContent =
+        currentRole === "QUAN_TRI"
+            ? "Quản lý tài khoản"
+            : "Quản lý đào tạo";
+
+    document.querySelectorAll("nav button").forEach(b => {
+        b.classList.toggle("active", b.dataset.page === page);
+    });
+
+    el("toolbar").hidden = true;
+    await loadManagement();
+};
+
+load = async function() {
+    if (currentPage === "staff/manage") {
+        return loadManagement();
+    }
+    return loadBeforeManagement();
+};
+
+async function loadManagement() {
+    const version = ++requestVersion;
+    const session = sessionVersion;
+
+    el("data").replaceChildren();
+    el("summary").replaceChildren();
+    el("pagination").replaceChildren();
+    el("recordCount").textContent = "";
+
+    message("Đang tải danh mục...");
+
+    try {
+        const catalogs = await api("staff/catalogs");
+
+        if (version !== requestVersion ||
+            session !== sessionVersion ||
+            currentPage !== "staff/manage") return;
+
+        const available = catalogs.filter(c =>
+            c.editable ||
+            ["HOLDS","PUBLISHED"].includes(c.name)
+        );
+
+        const panel = document.createElement("div");
+        panel.style.padding = "15px";
+
+        const catalogSelect = document.createElement("select");
+
+        available.forEach(c => {
+            const option = document.createElement("option");
+            option.value = c.name;
+            option.textContent = c.title;
+            catalogSelect.appendChild(option);
+        });
+
+        if (available.some(c => c.name === managementCatalog)) {
+            catalogSelect.value = managementCatalog;
+        }
+
+        const refresh = document.createElement("button");
+        refresh.textContent = "Làm mới";
+
+        const content = document.createElement("div");
+        content.style.marginTop = "15px";
+
+        panel.append(catalogSelect, refresh, content);
+        el("data").appendChild(panel);
+
+        async function showCatalog() {
+            const c = available.find(
+                item => item.name === catalogSelect.value
+            );
+
+            if (!c) return;
+
+            managementCatalog = c.name;
+            catalogSelect.disabled = true;
+            refresh.disabled = true;
+            content.replaceChildren();
+
+            try {
+                const result = await api(
+                    "staff/catalog?name=" + c.name
+                );
+
+                if (version !== requestVersion) return;
+
+                const records = result.rows.map(r =>
+                    Object.fromEntries(
+                        result.columns.map((k,i) => [k,r[i]])
+                    )
+                );
+
+                const title = document.createElement("h3");
+                title.textContent =
+                    c.title + " (" + records.length + " bản ghi)";
+
+                const form = document.createElement("div");
+                form.style.margin = "15px 0";
+
+                const search = document.createElement("input");
+                search.placeholder = "Tìm kiếm dữ liệu...";
+
+                const add = document.createElement("button");
+                add.textContent = "Thêm mới";
+                add.hidden = !c.editable;
+
+                const tableBox = document.createElement("div");
+                tableBox.style.overflowX = "auto";
+
+                content.append(title, search, add, form, tableBox);
+
+                async function edit(record = null) {
+                    form.replaceChildren();
+
+                    const fields = record
+                        ? c.updateFields
+                        : c.createFields;
+
+                    const inputs = {};
+
+                    const grid = document.createElement("div");
+                    grid.style.display = "grid";
+                    grid.style.gridTemplateColumns =
+                        "repeat(auto-fit,minmax(220px,1fr))";
+                    grid.style.gap = "12px";
+
+                    for (const f of fields) {
+                        const box = document.createElement("label");
+                        box.textContent =
+                            heading(f.name) + (f.nullable ? "" : " *");
+
+                        box.style.display = "flex";
+                        box.style.flexDirection = "column";
+
+                        let input;
+
+                        if (f.choices.length) {
+                            input = document.createElement("select");
+
+                            f.choices.forEach(v => {
+                                const option =
+                                    document.createElement("option");
+
+                                option.value = v;
+                                option.textContent = display(v);
+                                input.appendChild(option);
+                            });
+                        } else {
+                            input = document.createElement("input");
+                        }
+
+                        let value = record
+                            ? record[f.name]
+                            : f.initial;
+
+                        if (typeof value === "boolean") {
+                            value = value ? "1" : "0";
+                        }
+
+                        input.value = value ?? "";
+                        input.required = !f.nullable;
+
+                        inputs[f.name] = input;
+                        box.appendChild(input);
+                        grid.appendChild(box);
+                    }
+
+                    let password = null;
+
+                    if (c.name === "ACCOUNT") {
+                        password = document.createElement("input");
+                        password.type = "password";
+                        password.placeholder = record
+                            ? "Mật khẩu mới (không bắt buộc)"
+                            : "Mật khẩu tối thiểu 8 ký tự";
+
+                        grid.appendChild(password);
+                    }
+
+                    const save = document.createElement("button");
+                    save.textContent = "Lưu dữ liệu";
+
+                    const cancel = document.createElement("button");
+                    cancel.textContent = "Hủy";
+                    cancel.onclick = () => form.replaceChildren();
+
+                    form.append(grid, save, cancel);
+
+                    save.onclick = async () => {
+                        const values = {};
+
+                        for (const f of fields) {
+                            const v = inputs[f.name].value.trim();
+
+                            if (!f.nullable && !v) {
+                                message(
+                                    "Cần nhập " + heading(f.name),
+                                    "error"
+                                );
+                                return;
+                            }
+
+                            values[f.name] = v;
+                        }
+
+                        save.disabled = true;
+
+                        try {
+                            await api("staff/save", {
+                                catalog: c.name,
+                                key: record
+                                    ? c.keys.map(k => record[k])
+                                    : null,
+                                values: values,
+                                password: password?.value || ""
+                            });
+
+                            if (password) password.value = "";
+
+                            await showCatalog();
+                            message("Lưu dữ liệu thành công.");
+                        } catch(error) {
+                            message(error.message,"error");
+                        } finally {
+                            save.disabled = false;
+                        }
+                    };
+                }
+
+                function drawTable() {
+                    tableBox.replaceChildren();
+
+                    const table = document.createElement("table");
+                    const header = table.createTHead().insertRow();
+
+                    result.columns.forEach(k => {
+                        const th = document.createElement("th");
+                        th.textContent = heading(k);
+                        header.appendChild(th);
+                    });
+
+                    if (c.editable) {
+                        const th = document.createElement("th");
+                        th.textContent = "Thao tác";
+                        header.appendChild(th);
+                    }
+
+                    const tbody = table.createTBody();
+                    const keyword = normalize(search.value);
+
+                    records.filter(r =>
+                        Object.values(r).some(v =>
+                            normalize(display(v)).includes(keyword)
+                        )
+                    ).forEach(r => {
+                        const tr = tbody.insertRow();
+
+                        result.columns.forEach(k => {
+                            tr.insertCell().textContent = display(r[k]);
+                        });
+
+                        if (c.editable) {
+                            const cell = tr.insertCell();
+
+                            const update = document.createElement("button");
+                            update.textContent = "Sửa";
+                            update.onclick = () => edit(r);
+                            cell.appendChild(update);
+
+                            if (c.canDelete) {
+                                const remove =
+                                    document.createElement("button");
+
+                                remove.textContent = "Xóa";
+
+                                remove.onclick = async () => {
+                                    if (!confirm("Xóa bản ghi này?")) return;
+
+                                    remove.disabled = true;
+
+                                    try {
+                                        await api("staff/remove", {
+                                            catalog: c.name,
+                                            key: c.keys.map(k => r[k])
+                                        });
+
+                                        await showCatalog();
+                                        message("Xóa thành công.");
+                                    } catch(error) {
+                                        message(error.message,"error");
+                                        remove.disabled = false;
+                                    }
+                                };
+
+                                cell.appendChild(remove);
+                            }
+                        }
+                    });
+
+                    tableBox.appendChild(table);
+                }
+
+                add.onclick = () => edit();
+                search.oninput = drawTable;
+
+                drawTable();
+                message("");
+
+            } catch(error) {
+                message(error.message,"error");
+            } finally {
+                catalogSelect.disabled = false;
+                refresh.disabled = false;
+            }
+        }
+
+        catalogSelect.onchange = showCatalog;
+        refresh.onclick = showCatalog;
+
+        await showCatalog();
+
+    } catch(error) {
+        message(error.message,"error");
+    }
+}
 </script>
 </body>
 </html>
