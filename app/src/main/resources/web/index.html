@@ -6,80 +6,195 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>UTT - Hệ thống đăng ký học phần</title>
 <style>
+:root {
+    --blue: #123c70;
+    --primary: #1761aa;
+    --background: #f0f4f9;
+    --border: #dce4ee;
+    --green: #217346;
+    --red: #b42318;
+}
 * { box-sizing: border-box; }
 body {
     margin: 0;
-    font-family: Arial, sans-serif;
-    background: #f0f4f8;
+    background: var(--background);
     color: #243247;
+    font: 14px Arial, sans-serif;
 }
 header {
-    background: #123c70;
+    background: var(--blue);
     color: white;
-    padding: 24px 30px;
+    padding: 24px;
 }
-header h2 { margin: 0 0 10px; }
+header h2 { margin: 0 0 8px; }
+h2, h3 { margin-top: 0; }
 .panel {
     background: white;
-    padding: 24px;
+    border: 1px solid var(--border);
     border-radius: 10px;
-    margin: 24px auto;
-    max-width: 1400px;
+    padding: 24px;
+    margin: 20px;
 }
-#login { max-width: 420px; }
-input, button {
-    padding: 11px;
-    margin: 5px;
-    border-radius: 5px;
-    border: 1px solid #ccd5df;
-    font-size: 14px;
+#login {
+    max-width: 440px;
+    margin: 60px auto;
 }
-#login input { width: 96%; }
+label {
+    display: block;
+    font-weight: bold;
+    margin-bottom: 7px;
+}
+input, select, textarea, button {
+    font: inherit;
+    padding: 11px 14px;
+    border-radius: 6px;
+}
+input, select, textarea {
+    border: 1px solid #bdcad9;
+    background: white;
+    color: #243247;
+}
+#login input {
+    width: 100%;
+    margin-bottom: 16px;
+}
 button {
-    background: #17549a;
+    border: 0;
+    background: var(--primary);
     color: white;
     cursor: pointer;
-    border: none;
 }
-button:hover { background: #123c70; }
-button:disabled { opacity: .5; cursor: default; }
+button:hover { filter: brightness(.92); }
+button:disabled {
+    opacity: .45;
+    cursor: not-allowed;
+}
+button.secondary {
+    background: #e5edf7;
+    color: var(--blue);
+}
+button.danger { background: var(--red); }
+button.success { background: var(--green); }
 nav {
     display: flex;
     flex-wrap: wrap;
-    background: #e7eef7;
-    padding: 10px;
+    gap: 8px;
+    padding: 14px 20px;
+    background: #dfe9f5;
 }
+nav button.active { background: var(--blue); }
+#identity {
+    padding: 16px 24px;
+    background: white;
+    font-weight: bold;
+}
+.toolbar {
+    display: flex;
+    align-items: end;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-bottom: 20px;
+}
+.toolbar select { max-width: 100%; }
+.toolbar input { min-width: 220px; }
+#data { overflow-x: auto; }
 table {
     border-collapse: collapse;
     width: 100%;
-    font-size: 14px;
 }
 th, td {
-    border: 1px solid #dce3ec;
-    padding: 10px;
+    border: 1px solid var(--border);
+    padding: 11px;
     text-align: left;
     overflow-wrap: anywhere;
 }
-th { background: #123c70; color: white; }
+th {
+    background: var(--blue);
+    color: white;
+}
 tr:nth-child(even) { background: #f4f7fb; }
-#data { overflow-x: auto; }
-#message, #loginError { color: #a52a2a; }
-#roleName { font-weight: bold; padding: 15px 25px; }
-#exportBtn { background: #217346; }
+tr.selected { background: #e1efff; }
+input[type="checkbox"] {
+    width: 18px;
+    height: 18px;
+    cursor: pointer;
+}
+#message, #loginError {
+    white-space: pre-wrap;
+    line-height: 1.6;
+}
+.error { color: var(--red); }
+.ok { color: var(--green); }
+.info { color: #51647d; }
+.stats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin: 16px 0;
+}
+.stat {
+    flex: 1;
+    min-width: 150px;
+    background: #edf4fc;
+    padding: 18px;
+    border-radius: 8px;
+}
+.stat strong {
+    display: block;
+    font-size: 26px;
+    margin-top: 8px;
+    color: var(--blue);
+}
+.calendar {
+    min-width: 850px;
+    table-layout: fixed;
+}
+.calendar td { vertical-align: top; }
+.lesson {
+    background: #e0ecfb;
+    border-left: 4px solid var(--primary);
+    border-radius: 5px;
+    padding: 10px;
+    margin: 5px 0;
+    line-height: 1.6;
+}
+dialog {
+    border: 0;
+    border-radius: 12px;
+    padding: 24px;
+    width: min(540px, 94vw);
+    box-shadow: 0 15px 50px #0003;
+}
+dialog::backdrop { background: #0006; }
+dialog select, dialog textarea {
+    width: 100%;
+    margin: 8px 0;
+}
+.dialog-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    margin-top: 18px;
+}
 footer {
     text-align: center;
-    padding: 20px;
+    padding: 24px;
     color: #607080;
 }
 [hidden] { display: none !important; }
+@media(max-width: 650px) {
+    .panel { margin: 10px; padding: 15px; }
+    #login { margin: 20px 10px; }
+    .toolbar > div { width: 100%; }
+    .toolbar input, .toolbar select { width: 100%; }
+}
 @media print {
     @page { size: A4 landscape; margin: 12mm; }
-    nav, footer, #controls, #message, button {
-        display: none !important;
-    }
+    nav, footer, .toolbar, #message,
+    button, dialog { display: none !important; }
     body { background: white; }
     header { background: white; color: black; }
-    .panel { margin: 0; padding: 0; }
+    .panel { margin: 0; padding: 0; border: 0; }
     #data { overflow: visible; }
     table { font-size: 10px; }
     th { background: #ddd; color: black; }
@@ -87,8 +202,8 @@ footer {
 }
 </style>
 </head>
-<body>
 
+<body>
 <header>
     <h2>TRƯỜNG ĐẠI HỌC CÔNG NGHỆ GIAO THÔNG VẬN TẢI</h2>
     HỆ THỐNG ĐĂNG KÝ HỌC PHẦN
@@ -97,55 +212,113 @@ footer {
 <section id="login" class="panel">
     <h2>Đăng nhập hệ thống</h2>
     <form id="loginForm">
-        <input id="username" placeholder="Tên đăng nhập"
-               autocomplete="username" required>
-        <input id="password" type="password"
-               placeholder="Mật khẩu"
-               autocomplete="current-password" required>
+        <label for="username">Tên đăng nhập</label>
+        <input id="username" required autocomplete="username">
+
+        <label for="password">Mật khẩu</label>
+        <input id="password" type="password" required
+               autocomplete="current-password">
+
         <button id="loginBtn" type="submit">Đăng nhập</button>
     </form>
-    <p id="loginError"></p>
+    <p id="loginError" class="error"></p>
 </section>
 
 <main id="dashboard" hidden>
-    <div id="roleName"></div>
+    <div id="identity"></div>
     <nav id="menu"></nav>
 
     <section class="panel">
         <h2 id="pageTitle"></h2>
 
-        <div id="controls">
-            <span id="studentControls" hidden>
-                <label>Mã học kỳ:</label>
-                <input id="term" value="20262">
-                <input id="search" placeholder="Tìm học phần">
-                <button onclick="registerCourse()">Đăng ký</button>
-                <button onclick="dropCourse()">Hủy đăng ký</button>
-            </span>
+        <div id="toolbar" class="toolbar">
+            <div id="termBox" hidden>
+                <label for="term">Học kỳ</label>
+                <select id="term"></select>
+            </div>
 
-            <button onclick="load(currentPage)">Tra cứu</button>
+            <div id="searchBox" hidden>
+                <label for="search">Tìm kiếm</label>
+                <input id="search" placeholder="Nhập tên hoặc mã...">
+            </div>
 
-            <button id="exportBtn" onclick="printReport()" hidden>
-                Xuất báo cáo PDF
+            <div id="filterBox" hidden>
+                <label for="filter">Trạng thái</label>
+                <select id="filter">
+                    <option value="">Tất cả</option>
+                    <option value="DA_DANG_KY">Đang đăng ký</option>
+                    <option value="DA_HUY">Đã hủy</option>
+                </select>
+            </div>
+
+            <button id="reloadBtn">Tra cứu</button>
+
+            <button id="registerBtn" class="success" hidden disabled>
+                Đăng ký học phần
+            </button>
+
+            <button id="dropBtn" class="danger" hidden disabled>
+                Hủy đăng ký
+            </button>
+
+            <button id="exportBtn" class="success" hidden disabled>
+                In / Lưu báo cáo PDF
             </button>
         </div>
 
         <p id="message"></p>
+        <div id="summary" class="stats"></div>
         <p id="recordCount"></p>
         <div id="data"></div>
+        <div id="pagination" class="toolbar"></div>
     </section>
 </main>
+
+<dialog id="confirmDialog">
+    <h3 id="dialogTitle"></h3>
+    <p id="dialogContent"></p>
+
+    <div id="reasonBox" hidden>
+        <label for="reason">Lý do hủy đăng ký</label>
+        <select id="reason">
+            <option>Điều chỉnh kế hoạch học tập</option>
+            <option>Thay đổi thời khóa biểu</option>
+            <option>Chuyển sang lớp học phần khác</option>
+            <option>Không thể tham gia học phần</option>
+            <option value="OTHER">Lý do khác</option>
+        </select>
+
+        <textarea id="otherReason" maxlength="255"
+                  placeholder="Nhập lý do khác" hidden></textarea>
+    </div>
+
+    <div class="dialog-actions">
+        <button id="cancelDialog" class="secondary">Quay lại</button>
+        <button id="confirmAction">Xác nhận</button>
+    </div>
+</dialog>
 
 <footer>Đồ án Cơ sở dữ liệu - DT04 - Nhóm 1</footer>
 
 <script>
+const el = id => document.getElementById(id);
+
 let authorization = "";
 let currentRole = "";
 let currentPage = "";
-let reportReady = false;
+let terms = [];
+let rows = [];
+let columns = [];
+let selected = new Set();
 let requestVersion = 0;
+let sessionVersion = 0;
+let busy = false;
+let ready = false;
+let pageNumber = 1;
+let pendingAction = null;
 
-const el = id => document.getElementById(id);
+const PAGE_SIZE = 20;
+const requestKeys = new Map();
 
 const roles = {
     SINH_VIEN: "Sinh viên",
@@ -154,49 +327,65 @@ const roles = {
     QUAN_TRI: "Quản trị hệ thống"
 };
 
-const titles = {
-    terms: "Danh sách học kỳ",
-    sections: "Danh sách lớp học phần",
-    registrations: "Lịch sử đăng ký",
-    timetable: "Thời khóa biểu",
-    grades: "Bảng điểm sinh viên",
-    gpa: "Điểm trung bình tích lũy",
-    "staff/report": "Báo cáo thống kê lớp học phần",
-    "staff/gpa": "Báo cáo thống kê GPA",
-    "staff/accounts": "Danh sách tài khoản",
-    "staff/audit": "Nhật ký hệ thống"
-};
-
 const menus = {
     SINH_VIEN: [
-        "terms", "sections", "registrations",
-        "timetable", "grades", "gpa"
+        ["sections", "Đăng ký học phần"],
+        ["registrations", "Lịch sử đăng ký"],
+        ["timetable", "Thời khóa biểu"],
+        ["grades", "Bảng điểm"],
+        ["gpa", "Kết quả tích lũy"]
     ],
     PHONG_DAO_TAO: [
-        "staff/report", "staff/gpa"
+        ["staff/report", "Thống kê lớp học phần"],
+        ["staff/gpa", "Thống kê GPA"]
     ],
     QUAN_TRI: [
-        "staff/report", "staff/gpa",
-        "staff/accounts", "staff/audit"
+        ["staff/report", "Thống kê lớp học phần"],
+        ["staff/gpa", "Thống kê GPA"],
+        ["staff/accounts", "Danh sách tài khoản"],
+        ["staff/audit", "Nhật ký hệ thống"]
     ],
     GIANG_VIEN: []
 };
 
-const columnNames = {
+const labels = {
     ma_hoc_ky: "Học kỳ",
+    nam_hoc: "Năm học",
+    hoc_ky: "Học kỳ",
     ma_lop_hp: "Mã lớp học phần",
+    ma_hp: "Mã học phần",
     ten_hp: "Tên học phần",
-    si_so_hien_tai: "Sĩ số hiện tại",
-    si_so_toi_da: "Sĩ số tối đa",
-    ty_le_lap_day: "Tỷ lệ lấp đầy (%)",
+    so_tin_chi: "Số tín chỉ",
+    con_trong: "Chỗ trống",
+    giang_vien: "Giảng viên",
+    lich_hoc: "Lịch học",
     trang_thai: "Trạng thái",
-    diem_cong_bo_luc: "Thời điểm công bố điểm",
+    ly_do_huy: "Lý do hủy",
+    thu: "Thứ",
+    tiet_bat_dau: "Tiết bắt đầu",
+    tiet_ket_thuc: "Tiết kết thúc",
+    tuan_bat_dau: "Tuần bắt đầu",
+    tuan_ket_thuc: "Tuần kết thúc",
+    ma_phong: "Phòng học",
+    diem_qua_trinh: "Điểm quá trình",
+    diem_thi: "Điểm thi",
+    diem_tong_ket: "Điểm tổng kết",
+    diem_chu: "Điểm chữ",
+    diem_he_4: "Điểm hệ 4",
+    ket_qua: "Kết quả",
+    gpa_he_4: "GPA hệ 4",
+    tc_tich_luy: "Tín chỉ tích lũy",
+    tc_da_hoc: "Tín chỉ đã học",
+    xep_loai: "Xếp loại",
     ma_sv: "Mã sinh viên",
     ho_ten: "Họ và tên",
     ten_dang_nhap: "Tên đăng nhập",
     ten_hien_thi: "Tên hiển thị",
     vai_tro: "Vai trò",
-    tai_khoan_id: "ID tài khoản",
+    si_so_hien_tai: "Sĩ số hiện tại",
+    si_so_toi_da: "Sĩ số tối đa",
+    si_so_toi_thieu: "Sĩ số tối thiểu",
+    ty_le_lap_day: "Tỷ lệ lấp đầy (%)",
     thoi_gian: "Thời gian",
     hanh_dong: "Hành động",
     bang_tac_dong: "Bảng tác động",
@@ -205,6 +394,47 @@ const columnNames = {
     du_lieu_cu: "Dữ liệu cũ",
     du_lieu_moi: "Dữ liệu mới"
 };
+
+const statuses = {
+    MO_DANG_KY: "Đang mở đăng ký",
+    DA_KHOA_DK: "Đã khóa đăng ký",
+    DANG_HOC: "Đang học",
+    DA_CHOT: "Đã kết thúc",
+    KET_THUC: "Đã kết thúc",
+    DA_DANG_KY: "Đã đăng ký",
+    DA_HUY: "Đã hủy",
+    HOAT_DONG: "Hoạt động",
+    BI_KHOA: "Bị khóa",
+    DAT: "Đạt",
+    KHONG_DAT: "Không đạt",
+    ...roles
+};
+
+function normalize(value) {
+    return String(value ?? "")
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/đ/g, "d")
+        .replace(/Đ/g, "D")
+        .toLowerCase();
+}
+
+function display(value) {
+    if (value == null || value === "") return "—";
+    if (typeof value === "boolean") return value ? "Có" : "Không";
+    if (typeof value === "object") return JSON.stringify(value);
+    return statuses[value] || String(value);
+}
+
+function heading(key) {
+    return labels[key] ||
+        String(key).replaceAll("_", " ");
+}
+
+function message(text, type = "info") {
+    el("message").textContent = text;
+    el("message").className = type;
+}
 
 async function api(path, body) {
     const options = {
@@ -222,20 +452,27 @@ async function api(path, body) {
     const result = await response.json();
 
     if (!response.ok) {
-        throw new Error(
-            result.error || result.message ||
-            result.code || "Yêu cầu thất bại"
+        const error = new Error(
+            result.message || result.error ||
+            result.code || "Yêu cầu không thành công."
         );
+        error.code = result.code;
+        error.status = response.status;
+        throw error;
     }
+
     return result;
 }
 
 el("loginForm").addEventListener("submit", async event => {
     event.preventDefault();
+
     el("loginBtn").disabled = true;
+    el("loginError").textContent = "";
 
     const username = el("username").value.trim();
     const password = el("password").value;
+
     const bytes = new TextEncoder().encode(username + ":" + password);
 
     authorization = "Basic " +
@@ -245,237 +482,736 @@ el("loginForm").addEventListener("submit", async event => {
 
     try {
         const user = await api("me");
+
         currentRole = user.role;
 
-        if (!menus[currentRole]) {
+        if (!Object.hasOwn(menus, currentRole)) {
             throw new Error("Vai trò không hợp lệ.");
         }
 
-        el("roleName").textContent =
+        if (currentRole === "SINH_VIEN") {
+            terms = await api("terms");
+            fillTerms();
+        }
+
+        sessionVersion++;
+
+        el("identity").textContent =
             roles[currentRole] + " | " + username;
 
         el("login").hidden = true;
         el("dashboard").hidden = false;
-        el("loginError").textContent = "";
-
-        el("studentControls").hidden =
-            currentRole !== "SINH_VIEN";
 
         createMenu();
 
-        if (menus[currentRole].length > 0) {
-            await load(menus[currentRole][0]);
+        if (menus[currentRole].length) {
+            await navigate(menus[currentRole][0][0]);
         } else {
             el("pageTitle").textContent = "Giảng viên";
-            el("message").textContent =
-                "Chức năng giảng viên hiện sử dụng ứng dụng Java Swing.";
-            el("controls").hidden = true;
+            el("toolbar").hidden = true;
+            message("Chức năng giảng viên đang sử dụng Java Swing.");
         }
     } catch (error) {
         authorization = "";
+        currentRole = "";
         el("loginError").textContent = error.message;
+        el("login").hidden = false;
+        el("dashboard").hidden = true;
     } finally {
         el("loginBtn").disabled = false;
     }
 });
 
+function fillTerms() {
+    const select = el("term");
+    select.replaceChildren();
+
+    terms.forEach(term => {
+        const option = document.createElement("option");
+        option.value = term.ma_hoc_ky;
+        option.textContent =
+            "Học kỳ " + term.hoc_ky +
+            " - " + term.nam_hoc +
+            " (" + display(term.trang_thai) + ")";
+
+        select.appendChild(option);
+    });
+
+    const open = terms.find(
+        t => t.trang_thai === "MO_DANG_KY"
+    );
+
+    if (open) select.value = open.ma_hoc_ky;
+}
+
+function chooseSuitableTerm(page) {
+    if (page === "grades") {
+        const finished = terms.find(t =>
+            ["DA_CHOT", "KET_THUC"].includes(t.trang_thai)
+        );
+        if (finished) el("term").value = finished.ma_hoc_ky;
+    }
+
+    if (page === "sections") {
+        const open = terms.find(t =>
+            t.trang_thai === "MO_DANG_KY"
+        );
+        if (open) el("term").value = open.ma_hoc_ky;
+    }
+}
+
 function createMenu() {
     const menu = el("menu");
     menu.replaceChildren();
 
-    menus[currentRole].forEach(page => {
+    menus[currentRole].forEach(([page, title]) => {
         const button = document.createElement("button");
-        button.textContent = titles[page];
-        button.onclick = () => load(page);
+
+        button.textContent = title;
+        button.dataset.page = page;
+        button.onclick = () => navigate(page);
+
         menu.appendChild(button);
     });
 
-    const exit = document.createElement("button");
-    exit.textContent = "Đăng xuất";
-    exit.onclick = logout;
-    menu.appendChild(exit);
+    const logoutButton = document.createElement("button");
+    logoutButton.textContent = "Đăng xuất";
+    logoutButton.className = "secondary";
+    logoutButton.onclick = logout;
+
+    menu.appendChild(logoutButton);
 }
 
-async function load(page) {
-    if (!menus[currentRole]?.includes(page)) return;
+async function navigate(page) {
+    if (busy) return;
+
+    const item = menus[currentRole]?.find(
+        entry => entry[0] === page
+    );
+
+    if (!item) return;
+
+    currentPage = page;
+    el("pageTitle").textContent = item[1];
+    el("toolbar").hidden = false;
+    el("search").value = "";
+    el("filter").value = "";
+
+    document.querySelectorAll("nav button").forEach(button => {
+        button.classList.toggle(
+            "active", button.dataset.page === page
+        );
+    });
+
+    const staff = page.startsWith("staff/");
+
+    el("termBox").hidden =
+        currentRole !== "SINH_VIEN" || page === "gpa";
+
+    el("searchBox").hidden =
+        ["timetable", "gpa"].includes(page);
+
+    el("filterBox").hidden = page !== "registrations";
+    el("registerBtn").hidden = page !== "sections";
+    el("dropBtn").hidden = page !== "registrations";
+    el("exportBtn").hidden = !staff;
+
+    chooseSuitableTerm(page);
+
+    await load();
+}
+
+async function load() {
+    if (!currentPage || busy) return;
 
     const version = ++requestVersion;
-    currentPage = page;
-    reportReady = false;
+    const page = currentPage;
 
-    el("controls").hidden = false;
-    el("pageTitle").textContent = titles[page];
-    el("message").textContent = "Đang tải dữ liệu...";
-    el("recordCount").textContent = "";
+    ready = false;
+    selected.clear();
+    rows = [];
+    columns = [];
+    pageNumber = 1;
+
     el("data").replaceChildren();
+    el("summary").replaceChildren();
+    el("pagination").replaceChildren();
+    el("recordCount").textContent = "";
 
-    el("exportBtn").hidden = !page.startsWith("staff/");
-    el("exportBtn").disabled = true;
+    updateButtons();
+    message("Đang tải dữ liệu...");
 
     const params = new URLSearchParams();
 
-    if (currentRole === "SINH_VIEN") {
-        if (page !== "terms" && page !== "gpa") {
-            params.set("term", el("term").value.trim());
-        }
-
-        if (page === "sections") {
-            params.set("q", el("search").value.trim());
-        }
+    if (currentRole === "SINH_VIEN" && page !== "gpa") {
+        params.set("term", el("term").value);
     }
 
     try {
-        const result = await api(page + "?" + params.toString());
+        const result = await api(
+            page + "?" + params.toString()
+        );
 
         if (version !== requestVersion) return;
 
-        renderTable(result);
-        el("message").textContent = "";
-        reportReady = true;
-        el("exportBtn").disabled = false;
+        parseResult(result);
+
+        ready = true;
+        message("");
+        render();
+
     } catch (error) {
         if (version !== requestVersion) return;
-        el("message").textContent = error.message;
+        message(error.message, "error");
+    }
+
+    updateButtons();
+}
+
+function parseResult(result) {
+    if (Array.isArray(result)) {
+        rows = result;
+        columns = rows.length ? Object.keys(rows[0]) : [];
+        return;
+    }
+
+    if (Array.isArray(result.columns) &&
+        Array.isArray(result.rows)) {
+
+        columns = result.columns;
+
+        rows = result.rows.map(row =>
+            Array.isArray(row)
+                ? Object.fromEntries(
+                    columns.map((key, index) => [key, row[index]])
+                  )
+                : row
+        );
+
+        return;
+    }
+
+    throw new Error("Định dạng dữ liệu API chưa được hỗ trợ.");
+}
+
+function filteredRows() {
+    const keyword = normalize(el("search").value);
+    const status = el("filter").value;
+
+    return rows.filter(row => {
+        const matchText = !keyword ||
+            Object.values(row).some(value =>
+                normalize(display(value)).includes(keyword)
+            );
+
+        const matchStatus =
+            currentPage !== "registrations" ||
+            !status || row.trang_thai === status;
+
+        return matchText && matchStatus;
+    });
+}
+
+function rowId(row) {
+    return currentPage === "sections"
+        ? row.lop_hp_id
+        : row.dang_ky_id;
+}
+
+function selectable(row) {
+    if (currentPage === "sections") {
+        return Number(row.con_trong) > 0;
+    }
+
+    return currentPage === "registrations" &&
+           row.trang_thai === "DA_DANG_KY";
+}
+
+function updateButtons() {
+    el("registerBtn").disabled =
+        busy || !ready || selected.size === 0;
+
+    el("dropBtn").disabled =
+        busy || !ready || selected.size === 0;
+
+    el("exportBtn").disabled =
+        busy || !ready || rows.length === 0;
+
+    el("registerBtn").textContent =
+        "Đăng ký học phần (" + selected.size + ")";
+
+    el("dropBtn").textContent =
+        "Hủy đăng ký (" + selected.size + ")";
+
+    el("reloadBtn").disabled = busy;
+    el("term").disabled = busy;
+    el("search").disabled = busy;
+    el("filter").disabled = busy;
+
+    document.querySelectorAll("nav button").forEach(button => {
+        button.disabled = busy;
+    });
+}
+
+function addStat(label, value) {
+    const box = document.createElement("div");
+    box.className = "stat";
+
+    const caption = document.createElement("span");
+    caption.textContent = label;
+
+    const number = document.createElement("strong");
+    number.textContent = display(value);
+
+    box.append(caption, number);
+    el("summary").appendChild(box);
+}
+
+function renderSummary() {
+    el("summary").replaceChildren();
+
+    if (currentPage === "sections") {
+        addStat("Lớp học phần đang mở", rows.length);
+
+        addStat(
+            "Tín chỉ đang chọn",
+            rows.filter(r => selected.has(rowId(r)))
+                .reduce((sum, r) =>
+                    sum + Number(r.so_tin_chi || 0), 0)
+        );
+    }
+
+    if (currentPage === "registrations") {
+        const active = rows.filter(
+            r => r.trang_thai === "DA_DANG_KY"
+        );
+
+        addStat("Học phần đã đăng ký", active.length);
+
+        addStat(
+            "Tổng tín chỉ đã đăng ký",
+            active.reduce((sum, r) =>
+                sum + Number(r.so_tin_chi || 0), 0)
+        );
+    }
+
+    if (currentPage === "gpa" && rows.length) {
+        const r = rows[0];
+
+        addStat("GPA hệ 4", r.gpa_he_4);
+        addStat("Tín chỉ tích lũy", r.tc_tich_luy);
+        addStat("Tín chỉ đã học", r.tc_da_hoc);
+        addStat("Xếp loại", r.xep_loai);
     }
 }
 
-function renderTable(result) {
-    const area = el("data");
-    area.replaceChildren();
+function render(all = false) {
+    const data = el("data");
+    data.replaceChildren();
+    el("pagination").replaceChildren();
 
-    let columns = [];
-    let rows = [];
-
-    if (Array.isArray(result)) {
-        if (result.length > 0) {
-            columns = Object.keys(result[0]);
-            rows = result.map(item =>
-                columns.map(key => item[key])
-            );
-        }
-    } else if (
-        Array.isArray(result.columns) &&
-        Array.isArray(result.rows)
-    ) {
-        columns = result.columns;
-        rows = result.rows;
-    }
+    const filtered = filteredRows();
 
     el("recordCount").textContent =
-        "Tổng số bản ghi: " + rows.length;
+        "Số bản ghi: " + filtered.length + "/" + rows.length;
 
-    if (rows.length === 0) {
-        area.textContent = "Không có dữ liệu.";
+    renderSummary();
+
+    if (!filtered.length) {
+        data.textContent = currentPage === "grades"
+            ? "Học kỳ này chưa có điểm được công bố. Hãy chọn học kỳ khác."
+            : "Không có dữ liệu phù hợp.";
+
         return;
     }
+
+    if (currentPage === "gpa") return;
+
+    if (currentPage === "timetable") {
+        renderCalendar(filtered);
+        return;
+    }
+
+    const totalPages = Math.max(
+        1, Math.ceil(filtered.length / PAGE_SIZE)
+    );
+
+    pageNumber = Math.min(pageNumber, totalPages);
+
+    const visible = all
+        ? filtered
+        : filtered.slice(
+            (pageNumber - 1) * PAGE_SIZE,
+            pageNumber * PAGE_SIZE
+          );
 
     const table = document.createElement("table");
     const head = table.createTHead().insertRow();
 
-    columns.forEach(key => {
+    const canSelect = [
+        "sections", "registrations"
+    ].includes(currentPage);
+
+    if (canSelect) {
         const th = document.createElement("th");
-        th.textContent = columnNames[key] || key;
+        th.textContent = "Chọn";
+        head.appendChild(th);
+    }
+
+    const visibleColumns = columns.filter(key =>
+        !String(key).toLowerCase().endsWith("_id") &&
+        !/password|mat_khau|hash/i.test(key)
+    );
+
+    visibleColumns.forEach(key => {
+        const th = document.createElement("th");
+        th.textContent = heading(key);
         head.appendChild(th);
     });
 
     const body = table.createTBody();
 
-    rows.forEach(item => {
+    visible.forEach(item => {
         const row = body.insertRow();
-        item.forEach(value => {
-            row.insertCell().textContent =
-                value == null ? "" :
-                typeof value === "object"
-                    ? JSON.stringify(value)
-                    : String(value);
+        const id = rowId(item);
+
+        if (canSelect) {
+            const cell = row.insertCell();
+
+            if (selectable(item)) {
+                const checkbox = document.createElement("input");
+
+                checkbox.type = "checkbox";
+                checkbox.checked = selected.has(id);
+                checkbox.disabled = busy;
+                checkbox.setAttribute(
+                    "aria-label", "Chọn " + item.ma_lop_hp
+                );
+
+                row.classList.toggle(
+                    "selected", checkbox.checked
+                );
+
+                checkbox.onchange = () => {
+                    if (checkbox.checked) selected.add(id);
+                    else selected.delete(id);
+
+                    row.classList.toggle(
+                        "selected", checkbox.checked
+                    );
+
+                    renderSummary();
+                    updateButtons();
+                };
+
+                cell.appendChild(checkbox);
+            } else {
+                cell.textContent = "—";
+            }
+        }
+
+        visibleColumns.forEach(key => {
+            row.insertCell().textContent = display(item[key]);
         });
     });
 
-    area.appendChild(table);
+    data.appendChild(table);
+
+    if (!all && totalPages > 1) {
+        renderPagination(totalPages);
+    }
 }
 
-async function registerCourse() {
-    if (currentRole !== "SINH_VIEN") return;
+function renderPagination(totalPages) {
+    const area = el("pagination");
 
-    const input = prompt("Nhập ID lớp học phần:");
-    if (!input) return;
+    const previous = document.createElement("button");
+    previous.textContent = "Trang trước";
+    previous.disabled = pageNumber === 1;
+    previous.onclick = () => {
+        pageNumber--;
+        render();
+    };
 
-    const sectionId = Number(input);
+    const label = document.createElement("span");
+    label.textContent =
+        "Trang " + pageNumber + "/" + totalPages;
 
-    if (!Number.isSafeInteger(sectionId) || sectionId <= 0) {
-        el("message").textContent = "ID không hợp lệ.";
+    const next = document.createElement("button");
+    next.textContent = "Trang sau";
+    next.disabled = pageNumber === totalPages;
+    next.onclick = () => {
+        pageNumber++;
+        render();
+    };
+
+    area.append(previous, label, next);
+}
+
+function renderCalendar(data) {
+    const days = [
+        "Thứ 2", "Thứ 3", "Thứ 4",
+        "Thứ 5", "Thứ 6", "Thứ 7", "Chủ nhật"
+    ];
+
+    const table = document.createElement("table");
+    table.className = "calendar";
+
+    const header = table.createTHead().insertRow();
+
+    days.forEach(day => {
+        const th = document.createElement("th");
+        th.textContent = day;
+        header.appendChild(th);
+    });
+
+    const row = table.createTBody().insertRow();
+
+    days.forEach((day, index) => {
+        const cell = row.insertCell();
+
+        const lessons = data.filter(item => {
+            const value = normalize(item.thu);
+
+            return value === normalize(day) ||
+                   value === String(index + 2) ||
+                   value === "thu " + (index + 2);
+        });
+
+        lessons.sort((a, b) =>
+            Number(a.tiet_bat_dau) -
+            Number(b.tiet_bat_dau)
+        );
+
+        if (!lessons.length) cell.textContent = "—";
+
+        lessons.forEach(item => {
+            const lesson = document.createElement("div");
+            lesson.className = "lesson";
+
+            const title = document.createElement("strong");
+            title.textContent = item.ten_hp;
+
+            const detail = document.createElement("div");
+            detail.textContent =
+                "Tiết " + item.tiet_bat_dau +
+                "–" + item.tiet_ket_thuc +
+                " | Phòng " + display(item.ma_phong);
+
+            const weeks = document.createElement("div");
+            weeks.textContent =
+                "Tuần " + item.tuan_bat_dau +
+                "–" + item.tuan_ket_thuc;
+
+            lesson.append(title, detail, weeks);
+            cell.appendChild(lesson);
+        });
+    });
+
+    el("data").appendChild(table);
+}
+
+function openConfirmation(action) {
+    if (busy || !selected.size) return;
+
+    pendingAction = action;
+
+    const chosen = rows.filter(
+        row => selected.has(rowId(row)) && selectable(row)
+    );
+
+    el("dialogTitle").textContent =
+        action === "register"
+            ? "Xác nhận đăng ký học phần"
+            : "Xác nhận hủy đăng ký";
+
+    el("dialogContent").textContent =
+        chosen.map(row =>
+            row.ten_hp + " (" + row.ma_lop_hp + ")"
+        ).join("; ");
+
+    el("reasonBox").hidden = action !== "drop";
+    el("reason").selectedIndex = 0;
+    el("otherReason").hidden = true;
+    el("otherReason").value = "";
+
+    el("confirmDialog").showModal();
+}
+
+async function executeAction() {
+    if (busy || !pendingAction) return;
+
+    const action = pendingAction;
+    const chosen = rows.filter(
+        row => selected.has(rowId(row)) && selectable(row)
+    );
+
+    let reason = el("reason").value;
+
+    if (reason === "OTHER") {
+        reason = el("otherReason").value.trim();
+    }
+
+    if (action === "drop" && !reason) {
+        el("otherReason").focus();
         return;
     }
 
-    try {
-        const result = await api("register", {
-            sectionId,
-            requestId: crypto.randomUUID()
-        });
-        alert(result.message || result.code || "Đã xử lý");
-        await load("registrations");
-    } catch (error) {
-        el("message").textContent = error.message;
+    el("confirmDialog").close();
+    pendingAction = null;
+
+    busy = true;
+    updateButtons();
+    render();
+
+    const version = sessionVersion;
+    const results = [];
+
+    message("Đang xử lý yêu cầu...");
+
+    for (const row of chosen) {
+        if (version !== sessionVersion) break;
+
+        try {
+            let result;
+
+            if (action === "register") {
+                const id = row.lop_hp_id;
+
+                if (!requestKeys.has(id)) {
+                    requestKeys.set(id, crypto.randomUUID());
+                }
+
+                result = await api("register", {
+                    sectionId: Number(id),
+                    requestId: requestKeys.get(id)
+                });
+
+                requestKeys.delete(id);
+
+            } else {
+                result = await api("drop", {
+                    registrationId: Number(row.dang_ky_id),
+                    reason: reason
+                });
+            }
+
+            results.push(
+                "✓ " + row.ten_hp + ": " +
+                (result.message || result.code || "Thành công")
+            );
+
+        } catch (error) {
+            if (error.status === 409) {
+                requestKeys.delete(row.lop_hp_id);
+            }
+
+            results.push(
+                "✗ " + row.ten_hp + ": " +
+                error.message +
+                (error.code ? " [" + error.code + "]" : "")
+            );
+        }
     }
-}
 
-async function dropCourse() {
-    if (currentRole !== "SINH_VIEN") return;
+    if (version !== sessionVersion) return;
 
-    const input = prompt("Nhập ID đăng ký cần hủy:");
-    if (!input) return;
+    busy = false;
+    await load();
 
-    const registrationId = Number(input);
+    message(
+        results.join("\n"),
+        results.some(r => r.startsWith("✗")) ? "error" : "ok"
+    );
 
-    if (!Number.isSafeInteger(registrationId) ||
-        registrationId <= 0) return;
-
-    const reason = prompt("Nhập lý do hủy:");
-    if (!reason || !reason.trim()) return;
-
-    try {
-        const result = await api("drop", {
-            registrationId,
-            reason: reason.trim()
-        });
-        alert(result.message || result.code || "Đã xử lý");
-        await load("registrations");
-    } catch (error) {
-        el("message").textContent = error.message;
-    }
+    updateButtons();
 }
 
 function printReport() {
-    if (!reportReady || !currentPage.startsWith("staff/")) {
-        alert("Vui lòng tải báo cáo trước.");
-        return;
-    }
+    if (!ready || !currentPage.startsWith("staff/")) return;
 
     if (!["QUAN_TRI", "PHONG_DAO_TAO"].includes(currentRole)) {
         return;
     }
 
-    window.print();
+    render(true);
+
+    try {
+        window.print();
+    } finally {
+        render();
+    }
 }
 
 function logout() {
+    if (busy) return;
+
     requestVersion++;
+    sessionVersion++;
+
     authorization = "";
     currentRole = "";
     currentPage = "";
-    reportReady = false;
+    terms = [];
+    rows = [];
+    columns = [];
+    selected.clear();
+    requestKeys.clear();
+    ready = false;
+    pendingAction = null;
 
-    el("data").replaceChildren();
-    el("menu").replaceChildren();
+    if (el("confirmDialog").open) {
+        el("confirmDialog").close();
+    }
+
+    [
+        "data", "summary", "pagination", "menu"
+    ].forEach(id => el(id).replaceChildren());
+
+    el("identity").textContent = "";
     el("message").textContent = "";
     el("recordCount").textContent = "";
-    el("roleName").textContent = "";
     el("username").value = "";
     el("password").value = "";
     el("dashboard").hidden = true;
     el("login").hidden = false;
 }
-</script>
 
+el("term").onchange = load;
+el("reloadBtn").onclick = load;
+
+el("search").oninput = () => {
+    selected.clear();
+    pageNumber = 1;
+    render();
+    updateButtons();
+};
+
+el("filter").onchange = () => {
+    selected.clear();
+    pageNumber = 1;
+    render();
+    updateButtons();
+};
+
+el("registerBtn").onclick = () =>
+    openConfirmation("register");
+
+el("dropBtn").onclick = () =>
+    openConfirmation("drop");
+
+el("reason").onchange = () => {
+    el("otherReason").hidden =
+        el("reason").value !== "OTHER";
+};
+
+el("cancelDialog").onclick = () => {
+    pendingAction = null;
+    el("confirmDialog").close();
+};
+
+el("confirmAction").onclick = executeAction;
+el("exportBtn").onclick = printReport;
+</script>
 </body>
 </html>
