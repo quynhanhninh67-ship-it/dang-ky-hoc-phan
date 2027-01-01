@@ -808,5 +808,103 @@ st.executeUpdate("INSERT INTO dang_ky(sinh_vien_id,lop_hp_id,dot_id) VALUES (" +
             throw new SQLException("Unterminated SQL statement in " + file);
         }
     }
+    
+// KIEM THU RANG BUOC CSDL
+
+private void assertConstraintViolation(String sql, int errorCode)
+        throws SQLException {
+    try (Connection c = openRootConnection();
+         Statement st = c.createStatement()) {
+        c.setAutoCommit(false);
+        try {
+            SQLException ex = assertThrows(
+                    SQLException.class,
+                    () -> st.executeUpdate(sql)
+            );
+            assertEquals(errorCode, ex.getErrorCode());
+        } finally {
+            c.rollback();
+        }
+    }
+}
+
+@Test
+void rejectsDuplicatePrimaryKey() throws SQLException {
+    assertConstraintViolation("""
+        INSERT INTO phong_hoc
+            (phong_id, ma_phong, toa_nha, suc_chua)
+        SELECT phong_id, 'TEST-PK', 'A', 50
+        FROM phong_hoc LIMIT 1
+        """, 1062);
+}
+
+@Test
+void rejectsInvalidForeignKey() throws SQLException {
+    assertConstraintViolation("""
+        UPDATE sinh_vien
+        SET lop_id = 4294967295
+        WHERE ma_sv = '2401010001'
+        """, 1452);
+}
+
+@Test
+void rejectsDuplicateUniqueStudentCode() throws SQLException {
+    assertConstraintViolation("""
+        INSERT INTO sinh_vien
+            (ma_sv, ho_dem, ten, ngay_sinh,
+             gioi_tinh, email, lop_id)
+        SELECT ma_sv, 'Kiem', 'Thu', ngay_sinh,
+               gioi_tinh, 'test.unique@example.com', lop_id
+        FROM sinh_vien LIMIT 1
+        """, 1062);
+}
+
+@Test
+void rejectsInvalidCheckConstraint() throws SQLException {
+    assertConstraintViolation("""
+        INSERT INTO phong_hoc
+            (ma_phong, toa_nha, suc_chua)
+        VALUES ('TEST-CHECK', 'A', 501)
+        """, 3819);
+}
+
+@Test
+void rejectsNullRequiredColumn() throws SQLException {
+    assertConstraintViolation("""
+        INSERT INTO phong_hoc
+            (ma_phong, toa_nha, suc_chua)
+        VALUES ('TEST-NULL', NULL, 50)
+        """, 1048);
+}
+
+@Test
+void appliesDefaultValues() throws SQLException {
+    try (Connection c = openRootConnection();
+         Statement st = c.createStatement()) {
+        c.setAutoCommit(false);
+        try {
+            assertEquals(1, st.executeUpdate("""
+                INSERT INTO phong_hoc
+                    (ma_phong, toa_nha, suc_chua)
+                VALUES ('TEST-DEF', 'A', 50)
+                """));
+
+            try (var rs = st.executeQuery("""
+                SELECT tang, loai_phong, is_active
+                FROM phong_hoc
+                WHERE ma_phong = 'TEST-DEF'
+                """)) {
+                assertTrue(rs.next());
+                assertEquals(1, rs.getInt("tang"));
+                assertEquals("LY_THUYET",
+                             rs.getString("loai_phong"));
+                assertTrue(rs.getBoolean("is_active"));
+            }
+        } finally {
+            c.rollback();
+        }
+    }
+}
+
 }
 
