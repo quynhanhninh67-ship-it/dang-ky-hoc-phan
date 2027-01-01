@@ -93,7 +93,13 @@ if (method.equals("GET") && path.equals("/")) {
         "/api/timetable","/api/grades","/api/gpa",
         "/api/me","/api/staff/report","/api/staff/gpa",
 "/api/staff/audit","/api/staff/accounts",
-"/api/staff/lecturer-classes");            Set<String> posts=Set.of("/api/register","/api/drop");
+"/api/staff/lecturer-classes",
+"/api/staff/roster");          Set<String> posts=Set.of(
+    "/api/register",
+    "/api/drop",
+    "/api/staff/enter-grade",
+    "/api/staff/publish"
+);
             if(!gets.contains(path) && !posts.contains(path)) {
                 send(e,404,Map.of("error","Không tìm thấy API.")); return;
             }
@@ -110,6 +116,39 @@ if (method.equals("GET") && path.equals("/")) {
         "role",user.role().name()));
 case "/api/staff/lecturer-classes" -> send(e,200,
     new StaffRepository(user).load(StaffCatalog.LECTURER_CLASSES));
+                    case "/api/staff/roster" -> {
+    long section = Long.parseLong(q.getOrDefault("sectionId","0"));
+    if(section <= 0) throw new IllegalArgumentException();
+
+    send(e,200,new StaffRepository(user).roster(section));
+}
+
+case "/api/staff/enter-grade" -> {
+    JsonNode b = body(e);
+
+    new StaffRepository(user).enterGrade(
+        positiveInteger(b,"registrationId"),
+        new java.math.BigDecimal(requiredString(b,"qt")),
+        new java.math.BigDecimal(requiredString(b,"thi")),
+        Math.toIntExact(positiveInteger(b,"attempt")),
+        b.path("note").asText("")
+    );
+
+    send(e,200,Map.of(
+        "code","THANH_CONG",
+        "message","Lưu điểm thành công."
+    ));
+}
+
+case "/api/staff/publish" -> {
+    JsonNode b = body(e);
+
+    var r = new StaffRepository(user).publish(
+        positiveInteger(b,"sectionId")
+    );
+
+    send(e,r.ok()?200:409,r);
+}
 case "/api/staff/report" -> send(e,200,
         new StaffRepository(user).load(StaffCatalog.REPORT));
 
