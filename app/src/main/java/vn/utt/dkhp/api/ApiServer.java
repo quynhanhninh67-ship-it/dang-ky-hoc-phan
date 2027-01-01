@@ -94,11 +94,15 @@ if (method.equals("GET") && path.equals("/")) {
         "/api/me","/api/staff/report","/api/staff/gpa",
 "/api/staff/audit","/api/staff/accounts",
 "/api/staff/lecturer-classes",
-"/api/staff/roster");          Set<String> posts=Set.of(
+"/api/staff/roster",
+"/api/staff/catalogs",
+"/api/staff/catalog");        Set<String> posts=Set.of(
     "/api/register",
     "/api/drop",
     "/api/staff/enter-grade",
-    "/api/staff/publish"
+  "/api/staff/publish",
+"/api/staff/save",
+"/api/staff/remove"
 );
             if(!gets.contains(path) && !posts.contains(path)) {
                 send(e,404,Map.of("error","Không tìm thấy API.")); return;
@@ -149,6 +153,103 @@ case "/api/staff/publish" -> {
 
     send(e,r.ok()?200:409,r);
 }
+ case "/api/staff/catalogs" -> {
+    List<Object> catalogs = new ArrayList<>();
+
+    for (StaffCatalog c : StaffCatalog.values()) {
+        if (!c.allows(user.role())) continue;
+
+        catalogs.add(Map.of(
+            "name", c.name(),
+            "title", c.title,
+            "keys", c.keys,
+            "editable", c.editable(),
+            "canDelete", c.canDelete,
+            "createFields", c.editFields(true),
+            "updateFields", c.editFields(false)
+        ));
+    }
+
+    send(e,200,catalogs);
+}
+
+case "/api/staff/catalog" -> {
+    StaffCatalog c = StaffCatalog.valueOf(
+        q.getOrDefault("name","")
+    );
+
+    if (!c.allows(user.role()))
+        throw new SecurityException();
+
+    send(e,200,new StaffRepository(user).load(c));
+}
+
+case "/api/staff/save" -> {
+    JsonNode b = body(e);
+
+    StaffCatalog c = StaffCatalog.valueOf(
+        requiredString(b,"catalog")
+    );
+
+    if (!c.allows(user.role()) || !c.editable())
+        throw new SecurityException();
+
+    Object[] key = b.path("key").isNull() ||
+        b.path("key").isMissingNode()
+        ? null
+        : JSON.convertValue(b.get("key"),Object[].class);
+
+    if (key != null && key.length != c.keys.size())
+        throw new IllegalArgumentException();
+
+    Map<String,String> input = new LinkedHashMap<>();
+
+    b.path("values").fields().forEachRemaining(
+        f -> input.put(
+            f.getKey(),f.getValue().asText("")
+        )
+    );
+
+    char[] password = b.path("password")
+        .asText("").toCharArray();
+
+    try {
+        new StaffRepository(user).save(
+            c,key,input,password
+        );
+
+        send(e,200,Map.of(
+            "message","Lưu dữ liệu thành công."
+        ));
+    } finally {
+        Arrays.fill(password,'\0');
+    }
+}
+
+case "/api/staff/remove" -> {
+    JsonNode b = body(e);
+
+    StaffCatalog c = StaffCatalog.valueOf(
+        requiredString(b,"catalog")
+    );
+
+    if (!c.allows(user.role()) || !c.canDelete)
+        throw new SecurityException();
+
+    Object[] key = JSON.convertValue(
+        b.get("key"),Object[].class
+    );
+
+    if (key == null || key.length != c.keys.size())
+        throw new IllegalArgumentException();
+
+    new StaffRepository(user).remove(c,key);
+
+    send(e,200,Map.of(
+        "message","Xóa dữ liệu thành công."
+    ));
+}
+                   
 case "/api/staff/report" -> send(e,200,
         new StaffRepository(user).load(StaffCatalog.REPORT));
 
