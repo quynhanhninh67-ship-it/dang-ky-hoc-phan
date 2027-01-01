@@ -764,8 +764,9 @@ async function load() {
 
     try {
         const result = await api(
-            page + "?" + params.toString()
-        );
+page + (params.size
+    ? (page.includes("?") ? "&" : "?") + params.toString()
+    : "")        );
 
         if (version !== requestVersion) return;
 
@@ -2678,6 +2679,46 @@ navigate = async function(page) {
     document.querySelectorAll("nav button").forEach(b => {
         b.classList.toggle("active",b.dataset.page === page);
     });
+};
+    const operationPages = [
+    ["add-hold","Khóa đăng ký sinh viên"],
+    ["lift-hold","Gỡ khóa đăng ký"],
+    ["adjust-grade","Điều chỉnh điểm"],
+    ["term-phase","Chuyển trạng thái học kỳ"],
+    ["close-term","Chốt học kỳ"]
+];
+
+menus.PHONG_DAO_TAO = menus.PHONG_DAO_TAO.flatMap(
+    item => item[0] === "staff/operations"
+        ? operationPages.map(([key,title]) =>
+            ["operation/"+key,title])
+        : [item]
+);
+
+const navigateFinal = navigate;
+
+navigate = async function(page) {
+    if (page.startsWith("operation/")) {
+        await navigateFinal("staff/operations");
+
+        const select = el("data").querySelector("select");
+
+        if (select) {
+            select.value = page.split("/")[1];
+            select.dispatchEvent(new Event("change"));
+        }
+
+        el("pageTitle").textContent =
+            menus[currentRole].find(m => m[0] === page)[1];
+
+        document.querySelectorAll("nav button").forEach(b => {
+            b.classList.toggle("active",b.dataset.page === page);
+        });
+
+        return;
+    }
+
+    await navigateFinal(page);
 };
 </script>
 </body>
