@@ -92,8 +92,8 @@ if (method.equals("GET") && path.equals("/")) {
             Set<String> gets=Set.of("/api/terms","/api/sections","/api/registrations",
         "/api/timetable","/api/grades","/api/gpa",
         "/api/me","/api/staff/report","/api/staff/gpa",
-        "/api/staff/audit","/api/staff/accounts");
-            Set<String> posts=Set.of("/api/register","/api/drop");
+"/api/staff/audit","/api/staff/accounts",
+"/api/staff/lecturer-classes");            Set<String> posts=Set.of("/api/register","/api/drop");
             if(!gets.contains(path) && !posts.contains(path)) {
                 send(e,404,Map.of("error","Không tìm thấy API.")); return;
             }
@@ -108,7 +108,8 @@ if (method.equals("GET") && path.equals("/")) {
             switch(path) {
                     case "/api/me" -> send(e,200,Map.of(
         "role",user.role().name()));
-
+case "/api/staff/lecturer-classes" -> send(e,200,
+    new StaffRepository(user).load(StaffCatalog.LECTURER_CLASSES));
 case "/api/staff/report" -> send(e,200,
         new StaffRepository(user).load(StaffCatalog.REPORT));
 
