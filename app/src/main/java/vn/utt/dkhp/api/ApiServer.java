@@ -9,6 +9,8 @@ import vn.utt.dkhp.model.ProcedureResult;
 import vn.utt.dkhp.model.UserSession;
 import vn.utt.dkhp.orm.AcademicOrm;
 import vn.utt.dkhp.repository.JdbcAccountRepository;
+import vn.utt.dkhp.repository.StaffRepository;
+import vn.utt.dkhp.repository.StaffCatalog;
 import vn.utt.dkhp.service.AuthenticationException;
 import vn.utt.dkhp.service.AuthenticationService;
 
@@ -88,7 +90,9 @@ if (method.equals("GET") && path.equals("/")) {
                 return;
             }
             Set<String> gets=Set.of("/api/terms","/api/sections","/api/registrations",
-                    "/api/timetable","/api/grades","/api/gpa");
+        "/api/timetable","/api/grades","/api/gpa",
+        "/api/me","/api/staff/report","/api/staff/gpa",
+        "/api/staff/audit","/api/staff/accounts");
             Set<String> posts=Set.of("/api/register","/api/drop");
             if(!gets.contains(path) && !posts.contains(path)) {
                 send(e,404,Map.of("error","Không tìm thấy API.")); return;
@@ -102,6 +106,20 @@ if (method.equals("GET") && path.equals("/")) {
             Map<String,String> q=query(e.getRequestURI().getRawQuery());
             String term=q.get("term");
             switch(path) {
+                    case "/api/me" -> send(e,200,Map.of(
+        "role",user.role().name()));
+
+case "/api/staff/report" -> send(e,200,
+        new StaffRepository(user).load(StaffCatalog.REPORT));
+
+case "/api/staff/gpa" -> send(e,200,
+        new StaffRepository(user).load(StaffCatalog.GPA));
+
+case "/api/staff/audit" -> send(e,200,
+        new StaffRepository(user).load(StaffCatalog.AUDIT));
+
+case "/api/staff/accounts" -> send(e,200,
+        new StaffRepository(user).load(StaffCatalog.ACCOUNT));
                 case "/api/terms" -> send(e,200,orm.terms(user));
                 case "/api/sections" -> send(e,200,orm.sections(user,term,q.get("q")));
                 case "/api/registrations" -> send(e,200,orm.history(user,term));
