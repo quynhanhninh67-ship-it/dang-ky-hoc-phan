@@ -2083,6 +2083,296 @@ async function loadManagement() {
         message(error.message,"error");
     }
 }
+   menus.PHONG_DAO_TAO.push(
+    ["staff/operations", "Nghiệp vụ đào tạo"]
+);
+
+const navigateBeforeOperations = navigate;
+const loadBeforeOperations = load;
+
+navigate = async function(page) {
+    if (page !== "staff/operations") {
+        return navigateBeforeOperations(page);
+    }
+
+    if (busy) return;
+
+    currentPage = page;
+    el("pageTitle").textContent = "Nghiệp vụ đào tạo";
+    el("toolbar").hidden = true;
+
+    document.querySelectorAll("nav button").forEach(b => {
+        b.classList.toggle("active", b.dataset.page === page);
+    });
+
+    await loadOperations();
+};
+
+load = async function() {
+    if (currentPage === "staff/operations") {
+        return loadOperations();
+    }
+    return loadBeforeOperations();
+};
+
+async function loadOperations() {
+    const version = ++requestVersion;
+
+    ["data","summary","pagination"].forEach(id =>
+        el(id).replaceChildren()
+    );
+
+    el("recordCount").textContent = "";
+
+    const panel = document.createElement("div");
+    panel.style.padding = "15px";
+
+    const operation = document.createElement("select");
+
+    const operations = {
+        "add-hold": "Khóa đăng ký sinh viên",
+        "lift-hold": "Gỡ khóa đăng ký",
+        "adjust-grade": "Điều chỉnh điểm đã công bố",
+        "term-phase": "Chuyển trạng thái học kỳ",
+        "close-term": "Chốt học kỳ"
+    };
+
+    Object.entries(operations).forEach(([key,title]) => {
+        const option = document.createElement("option");
+        option.value = key;
+        option.textContent = title;
+        operation.appendChild(option);
+    });
+
+    const form = document.createElement("div");
+    form.style.marginTop = "20px";
+    panel.append(operation,form);
+    el("data").appendChild(panel);
+
+    async function catalog(name) {
+        const r = await api("staff/catalog?name=" + name);
+
+        return r.rows.map(row =>
+            Object.fromEntries(
+                r.columns.map((k,i) => [k,row[i]])
+            )
+        );
+    }
+
+    async function buildForm() {
+        form.replaceChildren();
+        operation.disabled = true;
+
+        const action = operation.value;
+        const inputs = {};
+
+        function field(name,title,input) {
+            const box = document.createElement("div");
+            box.style.marginBottom = "12px";
+
+            const label = document.createElement("label");
+            label.textContent = title;
+            label.style.display = "block";
+
+            input.style.width = "100%";
+            input.style.maxWidth = "650px";
+
+            box.append(label,input);
+            form.appendChild(box);
+            inputs[name] = input;
+
+            return input;
+        }
+
+        function selectField(name,title,options) {
+            const select = document.createElement("select");
+
+            options.forEach(([value,text]) => {
+                const option = document.createElement("option");
+                option.value = value;
+                option.textContent = text;
+                select.appendChild(option);
+            });
+
+            return field(name,title,select);
+        }
+
+        function inputField(name,title,type="text") {
+            const input = document.createElement("input");
+            input.type = type;
+            return field(name,title,input);
+        }
+
+        try {
+            if (action === "add-hold") {
+                const students = await catalog("STUDENT");
+
+                selectField("studentId","Sinh viên",
+                    students.map(s => [
+                        s.sinh_vien_id,
+                        s.ma_sv + " - " + s.ho_dem + " " + s.ten
+                    ])
+                );
+
+                selectField("type","Loại khóa",[
+                    ["HOC_PHI","Học phí"],
+                    ["HOC_VU","Học vụ"],
+                    ["KY_LUAT","Kỷ luật"],
+                    ["HANH_CHINH","Hành chính"]
+                ]);
+
+                inputField("reason","Lý do khóa");
+                inputField("until","Thời hạn (có thể bỏ trống)",
+                    "datetime-local");
+            }
+
+            if (action === "lift-hold") {
+                const holds = await catalog("HOLDS");
+                const students = await catalog("STUDENT");
+
+                selectField("holdId","Lệnh khóa đang hiệu lực",
+                    holds.filter(h => !h.thoi_gian_go)
+                        .map(h => {
+                            const s = students.find(
+                                x => x.sinh_vien_id === h.sinh_vien_id
+                            );
+
+                            return [
+                                h.hold_id,
+                                (s ? s.ma_sv + " - " + s.ten
+                                   : h.sinh_vien_id)
+                                + " | " + h.ly_do
+                            ];
+                        })
+                );
+            }
+
+            if (action === "adjust-grade") {
+                const grades = await catalog("PUBLISHED");
+
+                const student = selectField(
+                    "registrationId","Sinh viên và lớp học phần",
+                    grades.map(g => [
+                        g.dang_ky_id,
+                        g.ma_sv + " - " + g.ho_ten
+                        + " | " + g.ma_lop_hp
+                    ])
+                );
+
+                const qt = inputField("qt","Điểm quá trình mới","number");
+                const thi = inputField("thi","Điểm thi mới","number");
+
+                [qt,thi].forEach(i => {
+                    i.min = "0";
+                    i.max = "10";
+                    i.step = "0.01";
+                });
+
+                function fillGrade() {
+                    const g = grades.find(
+                        x => Number(x.dang_ky_id) === Number(student.value)
+                    );
+
+                    qt.value = g?.diem_qua_trinh ?? "";
+                    thi.value = g?.diem_thi ?? "";
+                }
+
+                student.onchange = fillGrade;
+                fillGrade();
+
+                inputField("reason","Lý do điều chỉnh (ít nhất 5 ký tự)");
+            }
+
+            if (["term-phase","close-term"].includes(action)) {
+                const terms = await catalog("TERM");
+
+                const available = terms.filter(t =>
+                    action === "close-term"
+                        ? t.trang_thai === "DANG_HOC"
+                        : ["CHUAN_BI","MO_DANG_KY"].includes(t.trang_thai)
+                );
+
+                selectField("termId","Học kỳ",
+                    available.map(t => [
+                        t.hoc_ky_id,
+                        t.ma_hoc_ky + " | " + display(t.trang_thai)
+                    ])
+                );
+
+                if (action === "term-phase") {
+                    selectField("phase","Trạng thái mới",[
+                        ["MO_DANG_KY","Mở đăng ký"],
+                        ["DANG_HOC","Đang học"]
+                    ]);
+                }
+            }
+
+            if (version !== requestVersion) return;
+
+            const submit = document.createElement("button");
+            submit.textContent = "Xác nhận thực hiện";
+            form.appendChild(submit);
+
+            submit.onclick = async () => {
+                const body = {};
+
+                for (const [key,input] of Object.entries(inputs)) {
+                    let value = input.value.trim();
+
+                    if (!value && key !== "until") {
+                        message("Vui lòng nhập đủ thông tin.","error");
+                        return;
+                    }
+
+                    if (!input.checkValidity()) {
+                        message("Giá trị không hợp lệ.","error");
+                        return;
+                    }
+
+                    if (key.endsWith("Id")) value = Number(value);
+
+                    if (key === "until" && value) {
+                        value = value.replace("T"," ") + ":00";
+                    }
+
+                    body[key] = value;
+                }
+
+                if (action === "adjust-grade" &&
+                    body.reason.length < 5) {
+                    message("Lý do cần ít nhất 5 ký tự.","error");
+                    return;
+                }
+
+                if (!confirm(operations[action] + "?")) return;
+
+                submit.disabled = true;
+                operation.disabled = true;
+
+                try {
+                    const result = await api("staff/" + action,body);
+                    await buildForm();
+                    message(result.message || "Thực hiện thành công.");
+                } catch(error) {
+                    message(error.message,"error");
+                } finally {
+                    submit.disabled = false;
+                    operation.disabled = false;
+                }
+            };
+
+            message("");
+
+        } catch(error) {
+            message(error.message,"error");
+        } finally {
+            operation.disabled = false;
+        }
+    }
+
+    operation.onchange = buildForm;
+    await buildForm();
+} 
 </script>
 </body>
 </html>
